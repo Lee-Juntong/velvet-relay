@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Velvet Relay · Tasks</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:26px 18px 60px;max-width:840px;background:#f7f4ee;color:#282032;font:16px/1.5 system-ui}
+header,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}header{justify-content:space-between}
+h1{letter-spacing:-1px;font:normal 36px Georgia;margin:8px 0}h2{font-size:17px;margin:28px 0 6px}
+h3{font-size:18px;margin:8px 0;overflow-wrap:anywhere}small{font:13px monospace;color:#704564}
+button,input,select,textarea{border:1px solid #d7cdd2;border-radius:9px;padding:10px 13px;font:inherit;max-width:100%;color:inherit;background:white}
+button{cursor:pointer}button:hover{border-color:#762354}.primary{background:#602048;color:white}
+section,form{background:#fff;border:1px solid #e4dbe0;padding:16px;border-radius:15px;margin-top:12px}
+textarea{width:100%;resize:vertical;display:block;margin-bottom:10px}pre{font:14px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+summary{cursor:pointer;color:#704564}details{margin:10px 0}#err{color:#a12515}#host{color:#63536c}
+progress{width:100%;accent-color:#702351;height:7px}#empty{color:#665b64}#goal{min-height:80px}
+</style>
+<header><h1>Velvet Relay</h1><button id="refresh">Refresh</button></header>
+<div class="row"><span id="host"></span><select id="nodes" aria-label="Switch node"></select><button id="pair">Pair node</button><button id="forget">Forget</button></div>
+<p role="alert" id="err"></p>
+<form id="newtask">
+<textarea id="goal" placeholder="What should the team deliver?" required aria-label="Task goal"></textarea>
+<div class="row"><select aria-label="Team" id="team"></select><select aria-label="Destination" id="peer"></select><button class="primary">Submit task</button></div>
+</form>
+<main id="list"></main>
+<script>
+const $=id=>document.getElementById(id), store='velvet.nodes', origin=location.origin
+let saved=JSON.parse(localStorage.getItem(store)||'{}')
+function remember(url){
+  if(!['http:','https:'].includes(url.protocol)||!url.hash) throw Error('Use the complete private pairing link')
+  saved[url.origin]=url.hash.slice(1)
+  localStorage.setItem(store,JSON.stringify(saved))
+}
+if(location.hash){remember(new URL(location.href));history.replaceState(null,'','/')}
+$('host').textContent=location.host
+for(const name of Object.keys(saved)) $('nodes').add(new Option(new URL(name).host,name,false,name===origin))
+$('nodes').onchange=()=>{const n=$('nodes').value;if(n) location.assign(n+'/#'+saved[n])}
+$('pair').onclick=()=>{const s=prompt('Paste a trusted node pairing link');if(s){remember(new URL(s));location.reload()}}
+$('forget').onclick=()=>{delete saved[origin];localStorage.setItem(store,JSON.stringify(saved));location.reload()}
+async function call(action,data={}){
+  $('err').textContent=''
+  const res=await fetch('/board',{method:'POST',headers:{Authorization:'Bearer '+saved[origin],'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
+  const value=await res.json()
+  if(!res.ok) throw Error(value)
+  return value
+}
+window.onunhandledrejection=e=>{$('err').textContent=e.reason.message}
+function el(parent,tag,text=''){
+  const n=document.createElement(tag);n.textContent=text;parent.append(n);return n
+}
+function options(id,items){
+  const s=$(id), prev=s.value
+  s.replaceChildren(...items.map(k=>new Option(k||'This node',k,false,k===prev)))
+}
+function card(t,proposal=false){
+  const box=el($('list'),'section')
+  el(box,'small',(t.destination?'Send to '+t.destination+' · ':'')+t.team+'  /  '+t.status+'  ·  '+t.id)
+  el(box,'h3',t.goal)
+  if(t.steps?.length){
+    const bar=el(box,'progress');bar.max=t.steps.length;bar.value=t.index
+    el(box,'div',t.steps.map((r,i)=>i===t.index?'['+r+']':r).join(' → '))
+  }
+  if(proposal) el(box,'pre',JSON.stringify(t.patch,null,2))
+  else {
+    const details=el(box,'details');el(details,'summary','Reports and instructions')
+    const pre=el(details,'pre')
+    details.ontoggle=async()=>{if(details.open){
+      const v=await call('show',{id:t.id})
+      pre.textContent=v.history.map(h=>h.role+' · '+h.outcome+'\n'+h.text).join('\n\n')+'\n\n'+JSON.stringify(v.roles,null,2)
+    }}
+  }
+  const buttons=el(box,'div');buttons.className='row'
+  const actions={pending:['approve','cancel'],ready:['pause','cancel'],paused:['approve','cancel'],running:['pause','cancel'],done:['follow']}
+  for(const action of actions[t.status]||[]){
+    const btn=el(buttons,'button',action==='follow'?'Follow up':action[0].toUpperCase()+action.slice(1))
+    if(action==='approve') btn.className='primary'
+    btn.onclick=async()=>{
+      const note=prompt(action==='follow'?'Follow-up goal':action+' '+t.id+'? Optional note')
+      if(note!==null){await call(action,{id:t.id,note,goal:note});await refresh()}
+    }
+  }
+}
+async function refresh(){
+  if(!saved[origin]) throw Error('Open the private pairing link printed by Velvet Relay.')
+  const b=await call('list')
+  options('team',b.teams);options('peer',['',...b.peers])
+  $('list').replaceChildren()
+  for(const [id,p] of Object.entries(b.proposals))card({...p,id,team:'Package change',goal:p.reason},true)
+  el($('list'),'h2','Tasks · '+b.tasks.length)
+  if(!b.tasks.length)el($('list'),'p','Submit a task above to review its route and approve the first step.').id='empty'
+  b.tasks.reverse().forEach(t=>card(t))
+}
+$('refresh').onclick=refresh
+$('newtask').onsubmit=async e=>{
+  e.preventDefault()
+  const peer=$('peer').value
+  await call(peer?'send':'new',{goal:$('goal').value,team:$('team').value,peer})
+  $('goal').value='';await refresh()
+}
+refresh()
+</script></html>

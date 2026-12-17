@@ -1,0 +1,13 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "velvet": {
+        "type": "local",
+        "command": ["python", "relay.py", "mcp"],
+        "protocol": "legacy",
+        "codemode": false
+      }
+    }
+  }
+}

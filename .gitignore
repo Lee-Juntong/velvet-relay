@@ -1,0 +1,9 @@
+.velvet/
+__pycache__/
+*.sqlite*
+.env*
+.venv/
+node_modules/
+*.mp4
+.opencode/
+*.log

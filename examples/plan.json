@@ -1,0 +1,4 @@
+[
+  {"goal":"Identify the two most important claims in README.md and cite their evidence.","team":"research"},
+  {"goal":"Draft a short announcement using only the verified claims.","team":"article","after":[0]}
+]

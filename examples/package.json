@@ -1,0 +1,9 @@
+{
+  "skills": {"voice":"Lead with the user's concrete result. Include one reproducible example."},
+  "agents": {
+    "guide": {"prompt":"Draft a concise how-to from the verified delivery report.", "skills":["voice"]},
+    "reader": {"prompt":"Test the instructions as a new reader. Send defects back with REVISE guide."}
+  },
+  "teams": {"docs":["guide","reader"]},
+  "orgs": {"launch":{"software":["docs"],"docs":["marketing"]}}
+}
