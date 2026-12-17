@@ -1,8 +1,8 @@
 # Velvet Relay
 
-**Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds a local task board, human approvals and handoffs to your existing OpenCode projects.
+**Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds task tracking, human approvals and handoffs to your existing OpenCode projects, using OpenCode's built-in subagents for independent role work.
 
-[Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
+[Watch the OpenCode session demo](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
 
 ## Install once for every project
 
@@ -20,15 +20,34 @@ curl.exe -fsSL https://github.com/Lee-Juntong/velvet-relay/releases/latest/downl
 curl -fsSL https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/install.py | python3 -I -
 ```
 
-This runs the [installer](install.py) from the latest release under your user account. It adds a global MCP server, a `/velvet` command and a launcher in `~/.local/bin`. It backs up existing settings before changing them. No repository checkout, pip packages or administrator access needed. To inspect the download first, save `install.py` and compare its SHA-256 with the release checksums.
+This runs the [installer](install.py) from the latest release under your user account. It adds a global MCP server, a `/velvet` command, a desktop team panel and a launcher in `~/.local/bin`. It backs up existing settings before changing them. No repository checkout, pip packages, npm dependencies or administrator access needed. To inspect the download first, save `install.py` and compare its SHA-256 with the release checksums.
 
 ## Your first task
 
 Restart OpenCode. In your project session, ask for work directly, for example **"Use Velvet to add a compact welcome section to the README and run the relevant checks."** OpenCode plans the team, records approval for the task you just requested, and runs every role in that same session using its normal file and terminal tools. Ask **"Use Velvet to plan a migration, but don't run it yet"** to leave the proposal pending for review.
 
-The Velvet task history keeps role instructions, evidence, review findings and handoffs. The session itself performs each step. No second OpenCode session or dashboard is needed for ordinary work. Use `/velvet status` to inspect the board. Start `velvet` only when you want the optional visual task board, mobile approvals, or remote-node features.
+The Velvet task history keeps role instructions, evidence, review findings and handoffs. The parent session stays in your OpenCode conversation and can run up to three independent roles concurrently in native OpenCode child sessions. Tasks with dependencies wait their turn. No separate worker or dashboard is needed for ordinary work. Use `/velvet status` to inspect the board. Start `velvet` only when you want the optional visual task board, mobile approvals, or remote-node features.
 
-The former demo showed the optional board in a separate window. It has been removed because it did not show the current OpenCode-session workflow. The board remains available for mobile approvals and remote-node tasks.
+[![OpenCode coordinates two Velvet roles, launches built-in subagents, and records the results in the same project session](docs/opencode-session.png)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4)
+
+## See your agents in OpenCode Desktop
+
+**Velvet Team** is an integrated side panel for **OpenCode Desktop 2.5.1**. It opens when native subagents start. Use the command palette's **Toggle Velvet team** entry, `/velvet-team`, or Ctrl+Alt+Y to toggle it. The panel lists the coordinator and native descendants, updates their execution and permission states, and opens their original OpenCode sessions when clicked. **Refresh team** reloads cached session metadata.
+
+The design borrows AutoByteus's visible team organization. OpenCode supplies execution, authenticated session data, permissions, navigation and the reactive UI runtime. The panel starts no additional server and sends no data to another service. It scopes the list to the current session family.
+
+**Finished** describes a native session's outcome. Velvet tasks have separate approvals and acceptance results, available through `/velvet status`. A child can finish with a finding that pauses its Velvet task.
+
+The GUI plugin interface is experimental and changed after 2.5.1. This release's panel is tested only with 2.5.1 and does not claim compatibility with 2.6+. The MCP server and `/velvet` command remain the integration for other OpenCode clients.
+
+The demo uses real Display 1 captures of OpenCode Desktop with SSS GPT-6.1 Terra. It shows two native Explore agents reviewing source in one session, followed by a separate code task where two native General agents create independent modules. The parent reads the files, passes Node assertions and records Velvet reports. A follow-up was needed to finish the remaining workflow stages after the model first stopped at `ready`. Both tasks then reached `done`. Captions identify the sessions and the edit removes waiting and provider retries.
+
+<details>
+<summary>Open the original child session from a team card</summary>
+
+![The actual OpenCode General child with its Patch and Read calls and the created module](docs/opencode-child.png)
+
+</details>
 
 ## Work from a phone
 
@@ -57,6 +76,8 @@ In a paired session, ask OpenCode to use Velvet to complete work on the connecte
 </details>
 
 Each project stores its own tasks in `.velvet/`. Keep this folder out of Git. The board contains plaintext task history and may include sensitive material. Run workers only in trusted projects. A shell-enabled agent has the permissions of its local account.
+
+OpenCode's parent session owns Velvet approvals and reports. OpenCode's built-in `general` and `explore` subagents carry out claimed roles. Independent tasks can run concurrently, with a maximum of three child sessions. Tasks that share files or depend on earlier work remain sequential. If subagents are unavailable or denied by the OpenCode permission settings, the parent completes the role itself.
 
 ## Troubleshooting and removal
 

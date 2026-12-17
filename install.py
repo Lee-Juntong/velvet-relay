@@ -13,9 +13,10 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
-         "phone.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py").split()
+         "phone.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
+         "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs").split()
 
 PAYLOAD = DIGEST = None
 
@@ -97,8 +98,9 @@ def config_text(original, entry, owned):
 def install(data, home, remove=False):
     if sys.version_info < (3,10):
         raise SystemExit("Use Python 3.10 or newer.")
+    home = home.resolve()
     root = home/".local/share/velvet-relay"
-    config = Path(os.environ.get("XDG_CONFIG_HOME") or home/".config")/"opencode"
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home/".config").resolve()/"opencode"
     paths = [config/name for name in ("opencode.jsonc","opencode.json")]
     existing = [p for p in paths if p.exists()]
     if len(existing) > 1:
@@ -111,8 +113,11 @@ def install(data, home, remove=False):
     launcher = home/".local/bin"/("velvet.cmd" if windows else "velvet")
     state = root/"installed.json"
     prior = json.loads(state.read_text()) if state.exists() else {}
-    for target in (launcher,command):
-        if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() != prior.get(target.name):
+    plugin = config/"plugins/velvet-team"
+    targets = {launcher: launcher.name, command: command.name}
+    targets.update({plugin/Path(name).name: name for name in FILES if name.startswith("opencode-plugin/")})
+    for target, key in targets.items():
+        if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() != prior.get(key):
             raise ValueError(f"Refusing to overwrite an unrelated or modified file at {target}")
     location = root/VERSION
     args = [sys.executable,"-E","-s",str(location/"relay.py")]
@@ -135,7 +140,10 @@ def install(data, home, remove=False):
                    "#!/bin/sh\nexec "+shlex.join(args)+' "$@"\n')
         atomic(launcher, wrapper.encode(), 0o700)
         atomic(command,(location/"velvet.md").read_bytes())
-        info = {target.name:hashlib.sha256(target.read_bytes()).hexdigest() for target in (launcher,command)}
+        for target, key in targets.items():
+            if key.startswith("opencode-plugin/"):
+                atomic(target,(location/key).read_bytes())
+        info = {key:hashlib.sha256(target.read_bytes()).hexdigest() for target,key in targets.items()}
         atomic(state,json.dumps(dict(info,command=server["command"])).encode())
         atomic(root/"uninstall.py",(location/"install.py").read_bytes())
     if updated != text:
@@ -143,12 +151,13 @@ def install(data, home, remove=False):
             raise ValueError("OpenCode settings changed during setup. Run the installer again.")
         atomic(path,updated.encode("utf-8-sig" if before.startswith(b"\xef\xbb\xbf") else "utf8"))
     if remove:
-        for target in (launcher,command,state):
+        for target in (*targets,state):
             target.unlink(missing_ok=True)
         print("Velvet removed from OpenCode. Project boards, backups and version files retained.")
         return
     print(f"Installed Velvet Relay {VERSION} for all OpenCode projects.")
     print("Restart OpenCode and type /velvet followed by a goal.")
+    print("OpenCode Desktop 2.5.1 also gets a Velvet Team side panel (Ctrl+Alt+Y).")
     print("Open the board from your project with", "velvet" if shutil.which("velvet") else str(launcher))
 
 

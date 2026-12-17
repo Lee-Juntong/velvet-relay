@@ -8,6 +8,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test test_gui.cjs
       - run: git grep -I -c '^' | awk -F ':' '{n += $NF} END { print n, "tracked text lines"; exit (n > 4621 || !n) }'
   ios:
     runs-on: macos-latest

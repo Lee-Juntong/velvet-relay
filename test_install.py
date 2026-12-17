@@ -11,6 +11,21 @@ import install
 
 
 class Installation(unittest.TestCase):
+    def test_project_config_does_not_shadow_global_velvet(self):
+        config = json.loads((Path(__file__).parent/"opencode.json").read_text(encoding="utf8"))
+        servers = config.get("mcp", {}).get("servers", {})
+        self.assertNotIn("velvet", servers)
+
+    def test_open_code_agent_workflow_is_packaged(self):
+        command = (Path(__file__).parent/"velvet.md").read_text(encoding="utf8")
+        self.assertIn("native `subagent` tool", command)
+        self.assertIn("launch up to three separate", command)
+        self.assertIn("native subagent tool is missing or denied", command)
+        self.assertIn("exact absolute project directory", command)
+        self.assertIn("not to invent a path", command)
+        self.assertIn("Only `done` means the workflow is complete", command)
+        self.assertIn("Read velvet_catalog before planning", command)
+
     def test_jsonc_splice(self):
         entry = dict(command=["python","relay.py","mcp"])
         for original in ('{}','{"model":"a,//b", /* keep */ "mcp":{}}',
@@ -48,10 +63,27 @@ class Installation(unittest.TestCase):
                                check=True,capture_output=True)
             servers = json.loads(config.read_text())["mcp"]["servers"]
             self.assertEqual(servers["other"]["command"],["keep"])
+            project = home/"project"
+            project.mkdir()
+            self.assertTrue(Path(servers["velvet"]["command"][0]).is_absolute())
+            self.assertTrue(Path(servers["velvet"]["command"][3]).is_absolute())
             mcp = subprocess.run(servers["velvet"]["command"],input=b'{"id":1,"method":"tools/list"}\n',
-                                 env=env,cwd=home,capture_output=True,check=True)
+                                 env=env,cwd=project,capture_output=True,check=True)
             self.assertIn("plan",[t["name"] for t in json.loads(mcp.stdout)["result"]["tools"]])
+            plugin = config.parent/"plugins/velvet-team"
+            self.assertEqual(json.loads((plugin/"package.json").read_text())["name"],"velvet-team")
+            self.assertTrue((plugin/"gui-experimental.cjs").exists())
+            gui = plugin/"gui-experimental.cjs"
+            saved = gui.read_bytes()
+            gui.write_bytes(saved+b"\n// local customization\n")
+            result = subprocess.run([sys.executable,"-I","-"],input=dest.read_bytes(),env=env,cwd=home,
+                                    capture_output=True)
+            self.assertNotEqual(result.returncode,0)
+            self.assertIn(b"Refusing to overwrite",result.stderr)
+            self.assertTrue(gui.read_bytes().endswith(b"// local customization\n"))
+            gui.write_bytes(saved)
             subprocess.run([sys.executable,str(home/".local/share/velvet-relay/uninstall.py"),"--remove"],
                            env=env,cwd=home,check=True,capture_output=True)
             self.assertEqual(list(json.loads(config.read_text())["mcp"]["servers"]),["other"])
             self.assertFalse((config.parent/"commands/velvet.md").exists())
+            self.assertFalse((plugin/"gui-experimental.cjs").exists())

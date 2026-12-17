@@ -1,9 +1,11 @@
 ---
 description: Execute a task through Velvet roles, or inspect the board
 ---
-Use Velvet MCP tools to coordinate the work inside this OpenCode session. OpenCode's normal project tools
-(reading and editing files, terminal, tests, browser) do the actual work. Do not launch `velvet`, `opencode run`,
-or another agent process for ordinary task execution.
+Use Velvet MCP tools in this OpenCode session to coordinate work. Use OpenCode's native `subagent` tool for
+independent role work when it is available. The parent session owns the Velvet board, approvals, leases and
+reports. OpenCode subagents perform the claimed role with normal project tools, then return evidence to the
+parent. This keeps one parent conversation while using real child sessions. Do not launch `velvet`, `opencode run`,
+or a separate application for ordinary task execution.
 
 For empty arguments, status, or board questions, call velvet_inspect_task and summarize the result.
 
@@ -13,21 +15,38 @@ to approve the tasks it just planned with velvet_decide, then carry them through
 pending tasks. Use a compact team: software for code, research for investigations, article for sourced writing,
 writer for a single draft, or planning for decomposition. Use `after` for dependencies. If the user asks for
 multiple independent deliverables, plan a small set rather than one task per tiny action.
+Read velvet_catalog before planning and use the exact team or agent key. A single role must use its agent key,
+without silently substituting a multi-stage team. Inspect the returned task route if the choice is ambiguous.
 
 For each task, wait until its predecessors are done, then call velvet_claim. Treat the returned role prompt as
-the checklist for that work step. Apply it using this session's available project tools, inspect your changes,
-and run relevant checks. Then call velvet_report with the lease, an evidence-based summary, and `pass` only when
-the role's requested work is complete. Use `block` when information, permissions, or a dependency is missing.
-Use `revise` only for a specified earlier role and include the concrete review findings. Continue claiming and
-reporting until the task is done or blocked. Never claim work for a dependency that is unfinished.
+the checklist for that work step. Keep all Velvet tool calls in the parent session. Delegate the role prompt to
+an OpenCode subagent and ask it to apply the checklist with project tools, inspect artifacts and run relevant
+checks. Prefer `explore` for design, research and review roles that should not edit files. Use `general` for an
+implementation role that needs to edit. Include the task goal, role instructions, prior reports and exact
+acceptance checks in the child prompt. Include OpenCode's exact absolute project directory and file paths from the
+parent session, and tell the child not to invent a path from another machine or account. If the child cannot access
+that directory, have it return analysis without editing and finish the role in the parent. Tell the child not to call
+Velvet tools, approve work, publish, contact anyone or launch nested agents. Wait for the child result, inspect its
+evidence and changes, then call velvet_report with the lease and an evidence-based summary. Use `pass` only when
+the role is complete. Use
+`block` when information, permissions or a dependency is missing. Use `revise` only for a specified earlier role
+and include concrete findings. Continue claiming and reporting until the task is done or blocked.
 
-The same OpenCode session performs role steps in sequence. Keep roles meaningfully distinct by changing the
-review lens and checking actual artifacts. Do not claim that separate models or parallel agents ran unless a
-remote Velvet delegation was explicitly configured and completed. Use only the tools needed for the user's goal.
+When the plan has independent, ready tasks, claim each task in the parent and launch up to three separate
+subagents concurrently, one per claimed role. Do not parallelize tasks with unfinished predecessors or edits
+that touch the same files. Collect each child result and report it to the matching Velvet task and lease. If the
+native subagent tool is missing or denied, perform that role in the parent session. Never claim work for an
+unfinished dependency.
+
+Keep role lenses meaningfully distinct and check actual artifacts. OpenCode subagents use their configured model
+or inherit the parent model. Do not claim separate models were used unless the child configuration proves it.
+Use only the tools needed for the user's goal.
 Pause for confirmation before destructive changes, external publication, outreach, or actions beyond the user's
 request. Never reveal API keys, board tokens, or remote pairing links.
 
-At completion, call velvet_inspect_task for the final task state and report the files changed, checks run, and
-any remaining blockers. The user should be able to stay in this OpenCode conversation for the whole workflow.
+At completion, call velvet_inspect_task for the final task state and report the files changed, checks run,
+which roles used child sessions, and remaining blockers. Keep the parent conversation open for the whole workflow.
+Only `done` means the workflow is complete. A successful role report can return `ready`, which requires another
+claim and role step. Never treat native child completion or an intermediate `pass` as final task completion.
 
 Request: $ARGUMENTS

@@ -1,0 +1,9 @@
+{
+  "name": "velvet-team",
+  "version": "0.5.0",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./gui-experimental": "./gui-experimental.cjs"
+  }
+}

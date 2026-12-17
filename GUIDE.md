@@ -8,7 +8,7 @@ Built independently from the workflows described on [AutoByteus](https://autobyt
 
 ## Start in this checkout
 
-Use Python 3.10+ as `python` and OpenCode 2 with a configured model. OpenCode discovers [opencode.json](opencode.json) in this project. Review it before trusting the checkout.
+Use Python 3.10+ as `python` and OpenCode 2 with a configured model. Run `python install.py` to install this checkout globally. OpenCode discovers [opencode.json](opencode.json) in this project and inherits the global Velvet MCP entry. Review the installer before running it.
 
 ```sh
 opencode mcp list
@@ -43,7 +43,7 @@ The global installer handles other projects. OpenCode 1 uses a different configu
 | Run and recover | `step ID` runs one role. `run ID` takes at most 12 steps. PASS advances, REVISE followed by an earlier role returns work, BLOCK or an unrecognized verdict pauses it. Repeated revisions pause for review. |
 | Give direction | `pause ID`, then `approve ID "additional direction"`. A pause or cancel invalidates a lease. An already running external command can still have side effects. Recover a lost running lease the same way. |
 | Follow up | `follow ID "goal"` reuses the team and prior reports. Add a target team for a transfer within the studio organization. Other organizations can be selected through MCP. Predecessors must finish first. |
-| Work inside OpenCode | Velvet's `/velvet` command plans, approves the tasks included in the current direct request, claims each role, performs it with OpenCode's project tools, and reports evidence. Plan-only requests remain pending. This uses one OpenCode session. |
+| Work inside OpenCode | Velvet's `/velvet` command plans, approves the tasks included in the current direct request, claims each role, and reports evidence. The parent session can delegate claimed work to native OpenCode subagents. Up to three independent roles can run concurrently. Plan-only requests remain pending. |
 | Run a separate worker | `step ID` and `run ID` use the configured runtime adapters. They can launch another OpenCode CLI process when selected. |
 
 The console commands in the table follow `python relay.py`. Reports and file paths persist under `.velvet/` in the working directory. Set `VELVET_HOME` to change that directory consistently across all processes. The model sees the last 32,000 characters of prior evidence. Keep important files in the workspace. Two workers can claim separate tasks. Use separate workspaces for overlapping edits.
@@ -101,9 +101,13 @@ To delegate to another machine, set a random `VELVET_PEER` on the receiving serv
 
 Keep the server private. It serves plain HTTP and has no built-in TLS. Whoever holds the operator link can read the board and approve work. The peer token allows task submission and receipt-based polling. Both task text and returned history can contain sensitive information. Review prompts and avoid sending secrets. The SQLite file stores plaintext.
 
-The MCP approval tool can approve a task that the user has directly asked this session to complete. Plan-only work remains pending. A local agent with shell or file access can still invoke the CLI or edit state. Use restricted runtime permissions and an isolated account or container for untrusted work. The board manages coordination. External actions, source control, workspace isolation and model billing remain under your runtime's control.
+The MCP approval tool can approve a task that the user has directly asked this session to complete. Plan-only work remains pending. Native OpenCode subagents inherit configured permissions and may use the current workspace. The parent owns the task leases and approval decisions. Avoid parallel edits to shared files. A local agent with shell or file access can still invoke the CLI or edit state. Use restricted runtime permissions and an isolated account or container for untrusted work. The board manages coordination. External actions, source control, workspace isolation and model billing remain under your runtime's control.
 
 ## Verification and size
+
+The desktop team panel uses the OpenCode Desktop 2.5.1 experimental GUI contract. Its CommonJS entry imports the host SDK and Solid runtime, so users install no JavaScript dependencies. The installer copies its package into the global `opencode/plugins/velvet-team` directory. Restart the desktop app after installation. Open the command palette and choose **Toggle Velvet team**, or use `/velvet-team` or Ctrl+Alt+Y. The panel shows native session state and leaves Velvet task acceptance in the MCP board. Its native session-family data excludes unrelated sessions. Newer desktop contracts need a compatible plugin update.
+
+`node --test test_gui.cjs` checks session scoping, status handling, permission loading, registration, navigation, refresh errors and contract-version handling without model calls. The real Windows desktop tests used SSS GPT-6.1 Terra. One session ran two concurrent Explore source reviews and correctly paused its Velvet tasks on unresolved findings. A separate implementation session ran two native General children that created `.demo-client/gui-proof/v05sum.cjs` and `v05greet.cjs` using Patch and Read. The parent read both files and passed Node assertions. It initially chose the article route and stopped at `ready`, so a follow-up completed the remaining stages to `done`. The command now explicitly requires catalog-based team selection and continuation until `done` or a reported blocker. This model-driven workflow can still require correction. The release demo combines these actual desktop captures with labeled cuts and removes waiting and provider retries.
 
 `python -m unittest -v` exercises the MCP transport, dependencies, revision loops, leases, packages, approvals, live subprocess evaluation with a fixture, peer HTTP and optional FFmpeg playback.
 
