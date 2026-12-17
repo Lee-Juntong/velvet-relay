@@ -17,7 +17,7 @@ ROLES = {
     "analyst": "Analyze available campaign metrics, identify confounders and design a follow-up experiment.",
     "networker": "Rank events and guests against the goal, draft personalized introductions and plan a day-of schedule.",
     "operator": "Check the live target if available. Prepare actions for human review. Require separate consent before registrations, posts or outreach.",
-    "producer": "Turn product evidence into a shot list. Capture missing visuals with available tools, prepare captions and render an MP4 using video.py. Verify playback.",
+    "producer": "Turn product evidence into a shot list using examples/shots.json. For trusted pages use node capture.cjs shots.json frames, add captions, then python video.py demo.mp4 with all frame paths and optional --audio narration.wav. Verify playback with ffmpeg. Do not submit forms.",
     "manager": "Split the request into small tasks with team, acceptance criteria and predecessors. Return a JSON array of {goal,team,after} with zero-based predecessor indexes.",
     "creator": "Inspect role boundaries and evidence of failures. Return a Lite package JSON patch and independent evaluation cases. Avoid embedding private task details.",
 }
@@ -44,7 +44,7 @@ def require(condition, message):
 def merge(base, patch):
     result = deepcopy(base)
     for section, changes in patch.items():
-        require(section in result and isinstance(changes, dict), "Expected agents, teams, orgs or skills")
+        require(section in result and isinstance(changes, dict), "Expected agents, teams, orgs, flows, conditions or skills")
         for name, value in changes.items():
             require(re.fullmatch(r"[\w.-]{1,120}", name), f"Invalid name {name}")
             result[section][name] = value

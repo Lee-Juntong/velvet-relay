@@ -101,12 +101,14 @@ def evaluate(agent, cases, proposal):
     require(cases, "Supply at least one evaluation")
     for case in cases:
         required = case["contains"]
-        require(isinstance(required, list) and required and all(required), "Supply nonempty strings in contains")
+        require(isinstance(required, list) and required and all(isinstance(s,str) and s for s in required),
+                "Supply nonempty strings in contains")
         row = dict(case=case)
         for name, package in (("before", base), ("after", candidate)):
             spec = package["agents"][agent]
             output = run(spec, briefing(package, agent, spec, case["goal"], ""))
-            passed = all(s in output for s in required) and not any(s in output for s in case.get("forbid", []))
+            passed = (all(s in output for s in required) and not any(s in output for s in case.get("forbid", []))
+                      and output.splitlines()[-1].strip() not in ("BLOCK", "FAIL"))
             result[name] += int(passed)
             row[name] = dict(text=output, passed=passed)
         result["cases"].append(row)

@@ -4,7 +4,7 @@
     "codex-app": {"bridge": "codex-app"},
     "claude-sdk": {"bridge": "claude-sdk"},
     "autobyteus": {"server":"http://127.0.0.1:8001","definition":"your-agent-id","workspace":"/workspace","model":"your-model"},
-    "grok": {"bridge": "grok", "command":["grok","acp"]},
+    "grok": {"bridge": "grok", "command":["grok","agent","stdio"]},
     "opencode-acp": {"bridge": "acp", "command":["opencode","acp"]},
     "codex": {"command": ["codex", "exec", "-"]},
     "claude": {"command": ["claude", "-p"]},

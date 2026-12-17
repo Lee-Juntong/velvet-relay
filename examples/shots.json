@@ -1,0 +1,7 @@
+{
+  "url": "http://127.0.0.1:7799/?demo",
+  "shots": [
+    {"waitFor": "details", "caption": "See which role is waiting for a decision."},
+    {"click": "summary", "waitFor": "details[open] pre", "caption": "Review the evidence before continuing."}
+  ]
+}

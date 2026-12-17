@@ -5,6 +5,7 @@ __pycache__/
 .venv/
 node_modules/
 *.mp4
+frames/
 .opencode/
 *.log
 mobile/android/out/

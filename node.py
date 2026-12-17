@@ -112,7 +112,7 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(content)
 
     def do_GET(self):
-        if self.path == "/":
+        if self.path in ("/", "/?demo"):
             self.reply(Path(__file__).with_name("phone.html").read_bytes(), "text/html")
         else:
             self.send_error(404)

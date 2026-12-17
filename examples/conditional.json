@@ -1,0 +1,11 @@
+{
+  "agents": {
+    "author": {"prompt":"Draft the requested one-line greeting. Use no tools. Route the draft to proofreader for verification."},
+    "proofreader": {"prompt":"Verify the greeting appears in the previous evidence. Reproduce the greeting and pass when correct. Use no tools."}
+  },
+  "teams": {"greetings":["author","proofreader"]},
+  "flows": {"greetings":{
+    "author":{"proofreader":["Every draft must be checked before delivery."]},
+    "proofreader":{"author":["Only if the requested greeting is missing or incorrect."]}
+  }}
+}

@@ -48,7 +48,9 @@ The console commands in the table follow `python relay.py`. Reports and file pat
 ## Build, import and improve teams
 
 * `python relay.py catalog` exports the active package as JSON. Ask the packages role to draft a change, then use velvet_propose or `python relay.py import examples/package.json`. Review with `show` before `approve ID`. Changes replace named entries. Agent prompts and routes are captured when a task is created. Approved skill text is refreshed on each claim.
-* `python relay.py import path/to/agent-teams/software-engineering-team` reads a local [AutoByteus team](https://github.com/AutoByteus/autobyteus-agents), each agent.md and local skills/*/SKILL.md. The initial route follows member order. Review and adapt references, routing and tools before running. Conditional prose rules, nested teams, assets and platform-specific tools are outside this importer.
+* `python relay.py import path/to/agent-teams/software-engineering-team` reads a local [AutoByteus team](https://github.com/AutoByteus/autobyteus-agents), agent.md and local skills/*/SKILL.md. You can also import an agent folder, skill folder or organization folder from a complete checkout. Keep the original folder hierarchy so shared references resolve. Package scripts, media, supplementary files and platform permissions stay outside the import.
+* Teams with handoffs start at the coordinator. An agent interprets the prose rules and ends its report with `NEXT exact_role_name`, `PASS` or `BLOCK`. The board validates the edge, saves the route actually taken and pauses for review every twelve transfers. See [the two-role example](examples/conditional.json). For organizations, member paths map to teams and transfer rules accompany the receiving task. Operators remain responsible for checking the interpretation and approving new tasks. Set `high_risk` on a small software task to keep the architecture and review stages.
+* `python relay.py improve writer "Begin greetings with Welcome aboard" examples/checks.json` asks the creator to revise the writer's reusable instructions, then compares both versions with the same prompts. This sends recent evaluation evidence to the creator. The operator can approve or discard the proposal.
 * `python relay.py feedback writer "Start each welcome with Welcome"` stages an instruction. Run `python relay.py eval writer examples/cases.json ID` with that pending proposal. Both versions run against each case. Review the exact, case-sensitive contains/forbid scores and raw outputs with `results`. Approve the change or `cancel ID`. If another package changed in the meantime, submit a fresh proposal.
 
 Evaluations execute real agent calls and can modify files. Use trusted prompts, a disposable workspace and comparable conditions. The simple text checks can reward an echoed requirement. They do not establish general quality.
@@ -57,7 +59,18 @@ Evaluations execute real agent calls and can modify files. Use trusted prompts, 
 
 Copy [examples/config.json](examples/config.json) to `.velvet/config.json` for optional adapters. Assign an agent a runtime by adding `"runtime": "ollama"` to its entry in a package. OpenCode roles also accept `model` and `agent`. HTTP adapters use OpenAI-compatible chat completions with an optional `key_env` and provide text only. Set the loaded model name for Ollama, LM Studio, self-hosted or cloud services.
 
-Local command adapters read prompts from stdin and return plain text. An exact `{prompt}` argument is available for native executables that require it. This exposes the prompt in process listings. A `{model}` placeholder substitutes the configured model. Only the operator configuration can define executable paths. The sample includes Codex CLI, Claude Code, Antigravity and DeepSeek Harness. These are optional, separately installed integrations. The OpenCode path has been tested live. Native Codex App Server, Claude Agent SDK, Grok Build and AutoByteus backends need external bridges.
+Local command adapters read prompts from stdin and return plain text. An exact `{prompt}` argument is available for native executables that require it. This exposes the prompt in process listings. A `{model}` placeholder substitutes the configured model. Only the operator configuration can define executable paths. The sample includes Codex CLI, Claude Code, Antigravity and DeepSeek Harness. These are optional, separately installed integrations.
+
+| Runtime | Setup and scope |
+| --- | --- |
+| opencode | Default CLI. Uses the host's model and permission configuration. |
+| opencode-acp | Copy the sample config to use `opencode acp`. The ACP bridge declines requests for interactive permission. |
+| codex-app | Runs an ephemeral, read-only thread in the installed Codex App Server. |
+| claude-sdk | Install `claude-agent-sdk` in your Python environment. The SDK bridge uses no tools. |
+| grok | Requires an authenticated Grok Build CLI with `grok agent stdio`. Verified against recorded ACP messages only. |
+| autobyteus | Optional connection to an existing AutoByteus server. Install `websockets>=14`, edit server, definition, workspace and model, and optionally set key_env. Creates a run using GraphQL, sends a WebSocket message, reads text and requests termination. Tested with protocol fixtures only. |
+
+For captioned captures, install `playwright-core` locally and Chrome, then start `python relay.py serve` and run `node capture.cjs examples/shots.json frames`. Use a new output folder for each capture. The sample targets an offline dashboard demo. Review click instructions before using any real site. The capture helper uses a fresh browser profile. It sends no operator credentials.
 
 For a product video, ask the producer to plan a sequence and gather assets using available browser or capture tools. With FFmpeg on PATH, run
 
@@ -68,6 +81,10 @@ python video.py demo.mp4 intro.png walkthrough.mp4 ending.png --seconds 4 --audi
 The renderer preserves aspect ratio, letterboxes to 720p, discards original clip audio and optionally adds a narration track. Capture, speech synthesis, caption design, live analytics, posting and event registration depend on tools and permissions in your runtime.
 
 ## Phones and remote work
+
+* **Android**. On Windows with Android SDK platform 34 and build tools 35, run `./mobile/android/build.ps1 -Jdk "path/to/jdk"` in PowerShell. The debug APK is written to mobile/android/out. It uses a new local signing key on each build. The Android node picker opens the dashboard in a WebView and also offers a bundled offline demo. Long press a saved node to remove it.
+* **iOS**. Run `bash mobile/ios/simulator.sh` on macOS with Xcode and an iPhone simulator installed. For a signed device build, use [Relay.swift](mobile/ios/Relay.swift) as the app entry point of an iOS 17+ SwiftUI app. Pairing links live in Keychain. The native client handles node switching, submissions, reports, approvals, pauses, cancellations and follow-ups. Package review and remote dispatch are available on the web dashboard.
+* Paste the complete private HTTPS link into either app or scan the operator QR with the phone camera for browser access. Use only a trusted network and device. Open `/?demo` on the server to preview the dashboard with in-memory sample tasks.
 
 The dashboard is a mobile web client. The default listener is loopback. Use a private HTTPS reverse proxy over your VPN and set `VELVET_URL` to its origin before starting `serve`. Install `qrcode` in the same Python environment for an optional terminal QR. Open the link or scan it on a trusted device. Use **Pair node** to paste other operator links into the same dashboard. The switcher stores those keys per browser origin. **Forget** clears the current entry in that origin. Restart with fresh keys to revoke access.
 
@@ -86,5 +103,7 @@ MCP has no approval tool. A local agent with shell or file access can still invo
 ## Verification and size
 
 `python -m unittest -v` exercises the MCP transport, dependencies, revision loops, leases, packages, approvals, live subprocess evaluation with a fixture, peer HTTP and optional FFmpeg playback.
+
+`python live_check.py` runs a real conditional workflow and a two-node approval and delivery test with the installed OpenCode CLI. It starts two temporary boards and performs three model calls. The current working directory is visible to the model. Use a disposable project and review provider costs. The ordinary test suite never calls a paid model.
 
 The size check compares every tracked line here, including documentation and tests, with a conservative sample from [AutoByteus workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7). At that revision, 4,489 distinct TypeScript and Vue blobs under 25,000 bytes yielded 462,163 physical lines across the server, core and web trees. [measure.py](measure.py) defines the exact filters. Run it with a local upstream checkout at that revision as the only argument. A partial clone using `--filter=blob:limit=25000 --no-checkout` is sufficient. The script fails if this repository exceeds 1% of that sample. This measures authored project size. It excludes the installed runtimes and makes no claim of identical behavior.

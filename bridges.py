@@ -108,14 +108,18 @@ def autobyteus(adapter, prompt, model):
             mid = "velvet-" + uuid.uuid4().hex
             ws.send(json.dumps(dict(type="SEND_MESSAGE", payload=dict(content=prompt, message_id=mid,
                 dedupe_key="agent_run_input:velvet:" + mid, context_file_paths=[], image_urls=[]))))
-            chunks = []
+            chunks, completed = [], []
             for raw in ws:
                 event = json.loads(raw)
                 kind, data = event["type"], event.get("payload", {})
                 if kind == "SEGMENT_CONTENT" and data.get("segment_type") == "text":
                     chunks.append(data["delta"])
-                if kind == "AGENT_STATUS" and data.get("status") == "idle" and chunks:
-                    return "".join(chunks)
+                if kind == "SEGMENT_END":
+                    item = data.get("item") or {}
+                    if data.get("segment_type") == "text" or item.get("type") == "agentMessage":
+                        completed.append(data.get("text") or item.get("text") or "")
+                if kind == "AGENT_STATUS" and data.get("status") == "idle" and (chunks or any(completed)):
+                    return "".join(chunks) or "\n".join(completed)
                 if kind in ("ERROR", "TOOL_APPROVAL_REQUEST"):
                     break
             raise RuntimeError("No AutoByteus answer")
@@ -131,7 +135,11 @@ def invoke(kind, adapter, prompt, model):
     if kind == "codex-app":
         return rpc_agent(adapter.get("command", ["codex", "app-server"]), prompt, model)
     if kind == "grok" or kind == "acp":
-        return rpc_agent(adapter.get("command", ["grok", "acp"]), prompt, model, acp=True)
+        command = adapter.get("command", ["grok", "agent", "stdio"])
+        if kind == "grok" and model and command[-1] == "stdio":
+            command = [*command[:-1], "--model", model, "stdio"]
+            model = None
+        return rpc_agent(command, prompt, model, acp=True)
     raise ValueError("Unknown bridge")
 
 

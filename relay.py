@@ -9,6 +9,7 @@ import time
 import board as db
 import worker
 import node
+import creator
 from teams import require
 
 
@@ -35,7 +36,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-                    serverInfo=dict(name="velvet-relay", version="0.1.0"), capabilities=dict(tools={}))
+                    serverInfo=dict(name="velvet-relay", version="0.2.0"), capabilities=dict(tools={}))
     if method == "ping":
         return {}
     if method == "tools/list":
@@ -85,7 +86,7 @@ def main():
     sub = cli.add_subparsers(dest="cmd", required=True)
     for line in ("mcp", "catalog", "watch", "show task?", "plan file", "split goal", "new team goal",
                  "approve key note?", "pause key note?", "cancel key note?", "run task", "step task",
-                 "import path", "feedback agent lesson", "eval agent file key", "results", "serve host? port?",
+                 "import path", "feedback agent lesson", "improve agent request file?", "eval agent file key", "results", "serve host? port?",
                  "send peer team goal", "dispatch task", "sync task", "follow task goal team?"):
         name, *fields = line.split()
         parser = sub.add_parser(name)
@@ -100,6 +101,7 @@ def main():
         "run": lambda: worker.work(a.task), "step": lambda: worker.work(a.task, 1), "watch": watch,
         "import": lambda: db.propose(package(a.path), "Local import"),
         "feedback": lambda: db.feedback(a.agent, a.lesson),
+        "improve": lambda: creator.suggest(a.agent, a.request, read(a.file) if a.file else None),
         "eval": lambda: worker.evaluate(a.agent, read(a.file), a.key), "results": db.evaluations,
         "serve": lambda: node.serve(a.host or "127.0.0.1", int(a.port or 7799)),
         "send": lambda: node.send(a.peer, a.team, a.goal), "sync": lambda: node.sync(a.task),
