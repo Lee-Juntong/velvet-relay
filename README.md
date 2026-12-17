@@ -36,7 +36,7 @@ The former demo showed the optional board in a separate window. It has been remo
 
 In a paired session, ask OpenCode to use Velvet to complete work on the connected computer. OpenCode's permission prompts still govern file and terminal actions. Velvet records approval for the task the user explicitly asked it to perform. Plan-only requests remain pending.
 
-**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay.apk) is a dedicated board for approvals.** You can also open the board in a phone browser. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
+**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay.apk) is a dedicated board for approvals.** You can also open the board in a phone browser. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
 
 ## What the team does
 
