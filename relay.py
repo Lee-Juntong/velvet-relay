@@ -14,10 +14,15 @@ from teams import require
 
 
 TOOLS = {fn.__name__: fn for fn in (db.plan, db.catalog, db.inspect_task, db.handoff,
-                                    db.claim, db.report, db.propose, db.feedback, db.evaluations, node.delegate)}
+                                    db.claim, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
 
 
 def tool_schema(fn):
+    if fn == db.decide:
+        return dict(name="decide", description="Approve, pause, cancel, or resolve a pending Velvet task or package proposal. Use approve only when the current user request clearly asks you to carry out that work.",
+                    inputSchema=dict(type="object", properties={"key": dict(type="string"),
+                    "action": dict(type="string", enum=["approve", "pause", "cancel"]),
+                    "note": dict(type="string")}, required=["key", "action"], additionalProperties=False))
     params = inspect.signature(fn).parameters
     types = {str: "string", list: "array", dict: "object"}
     props = {name: dict(type=types[p.annotation]) for name, p in params.items()}
@@ -36,7 +41,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-                    serverInfo=dict(name="velvet-relay", version="0.3.0"), capabilities=dict(tools={}))
+        serverInfo=dict(name="velvet-relay", version="0.4.0"), capabilities=dict(tools={}))
     if method == "ping":
         return {}
     if method == "tools/list":

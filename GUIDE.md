@@ -2,7 +2,7 @@
 
 For the global install, see the [quick start](README.md). In the commands below you can replace `python relay.py` with `velvet`. Run both OpenCode and Velvet in the same project directory. The example files live in this repository.
 
-A local team coordinator for OpenCode. Give it a goal, review who will work on it, and follow each handoff from your terminal or phone. A rejected design goes back to its author. A lesson can be tested on real prompts before you adopt it.
+A local team coordinator for OpenCode. Ask for a task in your current OpenCode session and it records the plan, runs each role using that session's project tools, and stores evidence and handoffs. A rejected design can go back to its author. A lesson can be tested on real prompts before you adopt it.
 
 Built independently from the workflows described on [AutoByteus](https://autobyteus.com/). The MCP server, SQLite board, CLI and web dashboard use the Python standard library. OpenCode supplies the default agent runtime.
 
@@ -17,9 +17,9 @@ opencode
 
 Look for **velvet connected**. If this is a newly opened directory, allow startup to finish and check again. Use `opencode reload` after changing the configuration. Try this request in OpenCode.
 
-> Use velvet_catalog and velvet_plan to create a research task to check the README, then an article task depending on its findings. Show me the IDs and wait for approval.
+> Use Velvet to check the README, then write an article based on the findings. Keep the research and article as separate dependent tasks, and complete both in this session.
 
-In a second terminal run `python relay.py serve` and open its private link to inspect and approve tasks. Run `python relay.py watch` in a separate terminal to process approved work and synchronize remote results. Stop with Ctrl+C. Each worker step may use a paid model. Leave the watcher off to control individual calls.
+OpenCode records approval when the user directly asks it to complete the task. Ask it to plan only when you want tasks to remain pending. For the optional dashboard workflow, run `python relay.py serve` in a second terminal. The separate watcher and CLI worker remain available for background execution and remote synchronization. Each model step may incur provider costs.
 
 For a one-step test in PowerShell, run
 
@@ -43,7 +43,8 @@ The global installer handles other projects. OpenCode 1 uses a different configu
 | Run and recover | `step ID` runs one role. `run ID` takes at most 12 steps. PASS advances, REVISE followed by an earlier role returns work, BLOCK or an unrecognized verdict pauses it. Repeated revisions pause for review. |
 | Give direction | `pause ID`, then `approve ID "additional direction"`. A pause or cancel invalidates a lease. An already running external command can still have side effects. Recover a lost running lease the same way. |
 | Follow up | `follow ID "goal"` reuses the team and prior reports. Add a target team for a transfer within the studio organization. Other organizations can be selected through MCP. Predecessors must finish first. |
-| Work inside chat | Call velvet_claim on an approved ID, carry out the returned role, then call velvet_report with the lease, evidence and verdict. This mode uses the current chat runtime. Use a worker for per-role runtime selection. |
+| Work inside OpenCode | Velvet's `/velvet` command plans, approves the tasks included in the current direct request, claims each role, performs it with OpenCode's project tools, and reports evidence. Plan-only requests remain pending. This uses one OpenCode session. |
+| Run a separate worker | `step ID` and `run ID` use the configured runtime adapters. They can launch another OpenCode CLI process when selected. |
 
 The console commands in the table follow `python relay.py`. Reports and file paths persist under `.velvet/` in the working directory. Set `VELVET_HOME` to change that directory consistently across all processes. The model sees the last 32,000 characters of prior evidence. Keep important files in the workspace. Two workers can claim separate tasks. Use separate workspaces for overlapping edits.
 
@@ -100,7 +101,7 @@ To delegate to another machine, set a random `VELVET_PEER` on the receiving serv
 
 Keep the server private. It serves plain HTTP and has no built-in TLS. Whoever holds the operator link can read the board and approve work. The peer token allows task submission and receipt-based polling. Both task text and returned history can contain sensitive information. Review prompts and avoid sending secrets. The SQLite file stores plaintext.
 
-MCP has no approval tool. A local agent with shell or file access can still invoke the CLI or edit state. Use restricted runtime permissions and an isolated account or container for untrusted work. The board manages coordination. External actions, source control, workspace isolation and model billing remain under your runtime's control.
+The MCP approval tool can approve a task that the user has directly asked this session to complete. Plan-only work remains pending. A local agent with shell or file access can still invoke the CLI or edit state. Use restricted runtime permissions and an isolated account or container for untrusted work. The board manages coordination. External actions, source control, workspace isolation and model billing remain under your runtime's control.
 
 ## Verification and size
 

@@ -2,7 +2,7 @@
 
 **Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds a local task board, human approvals and handoffs to your existing OpenCode projects.
 
-[Watch the 28-second demo](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
+[Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
 
 ## Install once for every project
 
@@ -24,19 +24,17 @@ This runs the [installer](install.py) from the latest release under your user ac
 
 ## Your first task
 
-1. Restart OpenCode. In a project, enter a goal such as `/velvet Write a six-word welcome for the README`.
-2. In a terminal in that same folder, run **`velvet`**. The dashboard opens and watches for approved work.
-3. Review the proposed roles, click **Approve** and open **Reports and instructions** to read the result. Use `/velvet status` in OpenCode to check progress.
+Restart OpenCode. In your project session, ask for work directly, for example **"Use Velvet to add a compact welcome section to the README and run the relevant checks."** OpenCode plans the team, records approval for the task you just requested, and runs every role in that same session using its normal file and terminal tools. Ask **"Use Velvet to plan a migration, but don't run it yet"** to leave the proposal pending for review.
 
-Keep the terminal running while tasks execute. Each role can use paid model calls. Press Ctrl+C to stop the watcher. If you only want to inspect tasks, use `velvet serve`.
+The Velvet task history keeps role instructions, evidence, review findings and handoffs. The session itself performs each step. No second OpenCode session or dashboard is needed for ordinary work. Use `/velvet status` to inspect the board. Start `velvet` only when you want the optional visual task board, mobile approvals, or remote-node features.
 
-[![A writer task goes from submission through approval to a real OpenCode report. Waiting time is shortened.](docs/demo.gif)](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay-demo.mp4)
+The former demo showed the optional board in a separate window. It has been removed because it did not show the current OpenCode-session workflow. The board remains available for mobile approvals and remote-node tasks.
 
 ## Work from a phone
 
 **Use [OpenCode Mobile](https://opencode.ai/mobile) for remote coding sessions.** Run `opencode pair --remote` on your computer, review its network prompt and scan the one-time QR in the official app within five minutes. Your computer runs the sessions and must stay online. The [remote connection](https://opencode.ai/docs/cli/web/) exposes your OpenCode server through an encrypted tunnel. Installing Velvet never enables it.
 
-In a paired session, ask OpenCode to use Velvet to plan a task or check its status. OpenCode's permission prompts and Velvet's task approvals are separate. Velvet's MCP tools cannot approve their own proposals.
+In a paired session, ask OpenCode to use Velvet to complete work on the connected computer. OpenCode's permission prompts still govern file and terminal actions. Velvet records approval for the task the user explicitly asked it to perform. Plan-only requests remain pending.
 
 **The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay.apk) is a dedicated board for approvals.** You can also open the board in a phone browser. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
 

@@ -13,7 +13,7 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.3.0"
+VERSION = "0.4.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
          "phone.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py").split()
 

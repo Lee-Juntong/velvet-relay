@@ -116,9 +116,24 @@ class TestRelay(unittest.TestCase):
         output = subprocess.check_output([sys.executable, "relay.py", "mcp"], input=raw.encode())
         init, tools, task = [json.loads(line)["result"] for line in output.splitlines()]
         self.assertIn("tools", init["capabilities"])
-        self.assertNotIn("approve", [t["name"] for t in tools["tools"]])
+        definitions = {t["name"]: t for t in tools["tools"]}
+        self.assertIn("decide", definitions)
+        self.assertIn("approve", definitions["decide"]["inputSchema"]["properties"]["action"]["enum"])
         key, = json.loads(task["content"][0]["text"])
         self.assertEqual(db.inspect_task(key)["status"], "pending")
+
+    def test_mcp_in_session_lifecycle(self):
+        def call(name, **arguments):
+            return json.loads(relay.rpc(dict(method="tools/call", params=dict(
+                name=name, arguments=arguments))) ["content"][0]["text"])
+        key, = call("plan", tasks=[dict(goal="Add a useful note", team="writer")])
+        self.assertEqual(db.inspect_task(key)["status"], "pending")
+        self.assertEqual(call("decide", key=key, action="approve"), "ready")
+        job = call("claim", task=key)
+        self.assertEqual(job["role"], "writer")
+        self.assertIn("Goal: Add a useful note", job["prompt"])
+        self.assertEqual(call("report", task=key, lease=job["lease"], text="Created and checked note.md", outcome="pass"), "done")
+        self.assertEqual(db.inspect_task(key)["history"][-1]["text"], "Created and checked note.md")
 
     def test_phone_and_peer(self):
         with node.server("127.0.0.1", 0) as http:
