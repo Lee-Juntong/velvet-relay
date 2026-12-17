@@ -36,7 +36,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-                    serverInfo=dict(name="velvet-relay", version="0.2.0"), capabilities=dict(tools={}))
+                    serverInfo=dict(name="velvet-relay", version="0.3.0"), capabilities=dict(tools={}))
     if method == "ping":
         return {}
     if method == "tools/list":
@@ -84,7 +84,7 @@ def watch():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="cmd", required=True)
-    for line in ("mcp", "catalog", "watch", "show task?", "plan file", "split goal", "new team goal",
+    for line in ("start", "mcp", "catalog", "watch", "show task?", "plan file", "split goal", "new team goal",
                  "approve key note?", "pause key note?", "cancel key note?", "run task", "step task",
                  "import path", "feedback agent lesson", "improve agent request file?", "eval agent file key", "results", "serve host? port?",
                  "send peer team goal", "dispatch task", "sync task", "follow task goal team?"):
@@ -92,8 +92,9 @@ def main():
         parser = sub.add_parser(name)
         for f in fields:
             parser.add_argument(f.rstrip("?"), **({"nargs": "?", "default": ""} if f.endswith("?") else {}))
-    a = cli.parse_args()
+    a = cli.parse_args(sys.argv[1:] or ["start"])
     actions = {
+        "start": lambda: node.serve("127.0.0.1", 7799, watch),
         "dispatch": lambda: node.dispatch(a.task),
         "mcp": mcp, "catalog": db.catalog, "show": lambda: db.inspect_task(a.task),
         "new": lambda: db.plan([dict(team=a.team, goal=a.goal)])[0],
@@ -118,5 +119,7 @@ if __name__ == "__main__":
         value = main()
         if value is not None:
             print(value if isinstance(value, str) else json.dumps(value, indent=2, ensure_ascii=False))
+    except KeyboardInterrupt:
+        sys.exit(0)
     except (ValueError, KeyError, OSError, TypeError) as error:
         sys.exit(f"Velvet: {error}")

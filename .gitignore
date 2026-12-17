@@ -6,6 +6,9 @@ __pycache__/
 node_modules/
 *.mp4
 frames/
+dist/
+*.keystore
+*.p12
 .opencode/
 *.log
 mobile/android/out/

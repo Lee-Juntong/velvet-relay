@@ -5,6 +5,8 @@ import json
 import os
 import secrets
 import urllib.request
+import webbrowser
+import threading
 
 import board as db
 from teams import require
@@ -93,7 +95,9 @@ def dashboard(data):
     if action == "show":
         return db.inspect_task(data["id"])
     if action == "list":
-        return dict(db.inspect_task(), teams=list(db.catalog()["teams"]), peers=list(settings().get("peers", {})))
+        pkg = db.catalog()
+        return dict(db.inspect_task(), teams=list(pkg["teams"]), roles=list(pkg["agents"]),
+                    peers=list(settings().get("peers", {})), project=Path.cwd().name)
     return db.decide(data["id"], action, data.get("note", ""))
 
 
@@ -140,10 +144,15 @@ def server(host, port):
     return http
 
 
-def serve(host, port):
+def serve(host, port, watch=None):
     with server(host, port) as http:
         url = os.getenv("VELVET_URL", f"http://{host}:{port}") + "/#" + http.admin
         print("Private operator link", url, flush=True)
+        if watch:
+            print("Watching approved tasks. Press Ctrl+C to stop.", flush=True)
+            threading.Thread(target=watch, daemon=True).start()
+            if not os.environ.get("VELVET_NO_BROWSER"):
+                webbrowser.open(url)
         try:
             import qrcode
             code = qrcode.QRCode(border=2)

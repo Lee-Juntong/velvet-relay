@@ -8,7 +8,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 -m unittest -v
-      - run: git ls-files -z | xargs -0 cat | awk 'END { print NR, "tracked lines"; exit (NR > 4621) }'
+      - run: git grep -I -c '^' | awk -F ':' '{n += $NF} END { print n, "tracked text lines"; exit (n > 4621 || !n) }'
   ios:
     runs-on: macos-latest
     timeout-minutes: 15

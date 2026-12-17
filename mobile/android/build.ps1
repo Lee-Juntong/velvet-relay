@@ -1,7 +1,8 @@
 param(
   [string]$Sdk = "$env:LOCALAPPDATA\Android\Sdk",
   [string]$Jdk = $env:JAVA_HOME,
-  [string]$BuildTools = "35.0.0"
+  [string]$BuildTools = "35.0.0",
+  [string]$ReleaseKey
 )
 $ErrorActionPreference = 'Stop'
 $env:JAVA_HOME = $Jdk
@@ -23,9 +24,14 @@ try {
     & "$tools\aapt.exe" add base.apk classes.dex
     & "$tools\zipalign.exe" -f 4 base.apk aligned.apk
     if ($LASTEXITCODE) {throw 'zipalign failed'}
-    & keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname "CN=Local Debug"
-    if ($LASTEXITCODE) {throw 'Debug key generation failed'}
-    & "$tools\apksigner.bat" sign --ks test.jks --ks-pass pass:android --out ..\VelvetRelay.apk aligned.apk
+    if ($ReleaseKey) {
+        if (!$env:VELVET_SIGN_PASS) {throw 'Missing VELVET_SIGN_PASS'}
+        & "$tools\apksigner.bat" sign --ks $ReleaseKey --ks-pass env:VELVET_SIGN_PASS --out ..\VelvetRelay.apk aligned.apk
+    } else {
+        & keytool -genkeypair -keystore test.jks -storepass android -keypass android -alias test -keyalg RSA -validity 30 -dname "CN=Local Debug"
+        if ($LASTEXITCODE) {throw 'Debug key generation failed'}
+        & "$tools\apksigner.bat" sign --ks test.jks --ks-pass pass:android --out ..\VelvetRelay.apk aligned.apk
+    }
     if ($LASTEXITCODE) {throw 'Signing failed'}
     & "$tools\apksigner.bat" verify ..\VelvetRelay.apk
     if ($LASTEXITCODE) {throw 'Verification failed'}

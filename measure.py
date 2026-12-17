@@ -32,7 +32,8 @@ def baseline(repo):
 
 if __name__ == "__main__":
     files, base = baseline(sys.argv[1])
-    local = sum(len(Path(p).read_bytes().splitlines()) for p in subprocess.check_output(["git", "ls-files"]).decode().splitlines())
+    tracked = subprocess.check_output(["git", "ls-files"]).decode().splitlines()
+    local = sum(len(data.splitlines()) for data in (Path(p).read_bytes() for p in tracked) if b"\0" not in data)
     if not base or not local:
         sys.exit("Missing upstream blobs or tracked files")
     print(f"{files} upstream blobs, {base} lines. All tracked local files {local} lines ({100*local/base:.3f}%)")

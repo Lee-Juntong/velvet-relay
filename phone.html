@@ -13,15 +13,61 @@ section,form{background:#fff;border:1px solid #e4dbe0;padding:16px;border-radius
 textarea{width:100%;resize:vertical;display:block;margin-bottom:10px}pre{font:14px/1.6 monospace;white-space:pre-wrap;overflow-wrap:anywhere}
 summary{cursor:pointer;color:#704564}details{margin:10px 0}#err{color:#a12515}#host{color:#63536c}
 progress{width:100%;accent-color:#702351;height:7px}#empty{color:#665b64}#goal{min-height:80px}
+body{max-width:none;margin:0;padding:0;background:#f7f6f3;font:15px/1.5 "Segoe UI",system-ui;color:#291f2e}
+header{background:#311933;color:white;padding:15px max(5vw,calc((100vw - 1080px)/2));gap:12px}
+h1{font:27px Georgia;margin:0;display:flex;align-items:center;gap:13px}
+h1 svg{width:38px;height:38px}
+header button,header select{background:#452746;color:white;border:1px solid #684969}
+header button:hover{border-color:white}
+#host{font-size:13px;color:#eedfea}
+.layout{max-width:1080px;margin:36px auto;display:grid;gap:28px;grid-template-columns:330px minmax(0,1fr);align-items:start;width:90%}
+form,section{padding:22px;border:1px solid #e6e0df;box-shadow:0 3px 10px #291f2e04;margin:0 0 15px}
+form{border-top:4px solid #99406f}
+h2{font:28px Georgia;margin:0 0 18px;letter-spacing:-.5px}
+h3{font-weight:600;font-size:20px;line-height:1.32;margin:14px 0}
+label{font-size:13px;display:block;color:#665567;font-weight:600;margin:14px 0 6px}
+textarea,form select,form button{width:100%}
+form button{margin-top:20px}
+input,select,button,textarea{font:inherit;padding:9px 13px}
+textarea{min-height:100px}
+button{font-weight:550;font-size:14px}
+.primary{background:#832e61;border-color:#832e61}
+.primary:hover{background:#64244e}
+.topline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+small{font:12px ui-monospace,monospace;color:#746979}
+.tag{background:#f9ecd4;color:#805013;padding:4px 10px;border-radius:30px;font-weight:600;font-size:13px}
+.done{background:#e0f2eb;color:#13654c}
+.ready,.running{background:#eee7fa;color:#573c90}
+.cancelled{color:#5c515d;background:#f2eff1}
+.route{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 18px;font-size:13px}
+.step{border-radius:6px;color:#6c6171;background:#f5f3f5;padding:5px 9px}
+.current{background:#f7e4ef;color:#7e2059;font-weight:600}
+.past{color:#14684e;background:#ebf5f0}
+details{border-top:1px solid #eee8ed;padding:12px 0 0;font-size:14px}
+details:last-child{margin-bottom:0}
+pre{font:inherit;line-height:1.6;background:#f8f6f8;padding:14px;border-radius:8px}
+.subtle{color:#746979;font-size:14px}
+#project{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:#885270;font-weight:600;margin-bottom:6px}
+#err{width:90%;margin:0 auto;max-width:1080px}
+#err:not(:empty){padding-top:12px}
+#empty{padding:30px;border:1px dashed #c7bbc4;border-radius:12px}
+@media(max-width:850px){.layout{display:block;margin-top:18px;width:92%}header{padding:13px 4%}header .row{gap:6px}
+header button,header select{font-size:13px;padding:7px}form,section{padding:16px}h2{font-size:24px;margin-bottom:10px}
+form select{width:100%}#goal{min-height:70px}h3{font-size:18px}aside{margin-bottom:22px}}
 </style>
-<header><h1>Velvet Relay</h1><button id="refresh">Refresh</button></header>
-<div class="row"><span id="host"></span><select id="nodes" aria-label="Switch node"></select><button id="pair">Pair node</button><button id="forget">Forget</button></div>
+<header><h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 7h9l10 21-5 7Z" fill="#ffa7b8"/><path d="M19 7h8l-6 13-4-8Z" fill="#f6d3b4"/><path d="M30 7h8L25 35h-7Z" fill="#e99ec9"/></svg>Velvet Relay</h1>
+<div class="row"><span id="host"></span><select id="nodes" aria-label="Switch node"></select><button id="pair">Pair node</button><button id="forget">Forget</button><button id="refresh">Refresh</button></div></header>
 <p role="alert" id="err"></p>
+<div class="layout"><aside>
 <form id="newtask">
-<textarea id="goal" placeholder="What should the team deliver?" required aria-label="Task goal"></textarea>
-<div class="row"><select aria-label="Team" id="team"></select><select aria-label="Destination" id="peer"></select><button class="primary">Submit task</button></div>
+<h2>New task</h2>
+<label for="goal">Goal</label>
+<textarea id="goal" placeholder="What should the team deliver?" required aria-label="Task goal" rows="4"></textarea>
+<label for="team">Team or agent</label><select aria-label="Team" id="team"></select>
+<label for="peer">Destination</label><select aria-label="Destination" id="peer"></select><button class="primary">Submit task</button>
+<p class="subtle" id="hint">Local tasks wait for your approval.</p>
 </form>
-<main id="list"></main>
+</aside><main><div id="project"></div><div id="list"></div></main></div>
 <script>
 const $=id=>document.getElementById(id), store='velvet.nodes', origin=location.origin
 const demo=location.hostname==='demo.invalid'||location.search==='?demo'
@@ -64,11 +110,18 @@ function options(id,items){
 }
 function card(t,proposal=false){
   const box=el($('list'),'section')
-  el(box,'small',(t.destination?'Send to '+t.destination+' · ':'')+t.team+'  /  '+t.status+'  ·  '+t.id)
+  box.dataset.id=t.id
+  const top=el(box,'div');top.className='topline'
+  const state=t.status==='pending'?'Needs approval':t.status[0].toUpperCase()+t.status.slice(1)
+  el(top,'span',state).className='tag '+t.status
+  el(top,'small',(t.destination?'Send to '+t.destination+' · ':'')+t.team+'  /  '+t.id)
   el(box,'h3',t.goal)
   if(t.steps?.length){
-    const bar=el(box,'progress');bar.max=t.steps.length;bar.value=t.index
-    el(box,'div',t.steps.map((r,i)=>i===t.index?'['+r+']':r).join(' → '))
+    const route=el(box,'div');route.className='route'
+    t.steps.forEach((role,i)=>{
+      const past=i<t.index,current=i===t.index
+      el(route,'span',(past?'✓ ':current?'→ ':'')+role).className='step '+(past?'past':current?'current':'')
+    })
   }
   if(proposal) el(box,'pre',JSON.stringify(t.patch,null,2))
   else {
@@ -76,7 +129,8 @@ function card(t,proposal=false){
     const pre=el(details,'pre')
     details.ontoggle=async()=>{if(details.open){
       const v=await call('show',{id:t.id})
-      pre.textContent=v.history.map(h=>h.role+' · '+h.outcome+'\n'+h.text).join('\n\n')+'\n\n'+JSON.stringify(v.roles,null,2)
+      pre.textContent=v.history.map(h=>h.role+' · '+h.outcome+'\n'+h.text).join('\n\n')||'No reports yet.'
+      if(v.roles)pre.textContent+='\n\nRole instructions\n'+Object.entries(v.roles).map(([name,r])=>name+' · '+r.prompt).join('\n\n')
     }}
   }
   const buttons=el(box,'div');buttons.className='row'
@@ -90,19 +144,28 @@ function card(t,proposal=false){
     }
   }
 }
-async function refresh(){
+let previous=''
+async function refresh(auto=false){
   if(demo){
     $('host').textContent='Offline demo · Session only'
     for(const key of ['nodes','forget','pair'])$(key).hidden=true
   }else if(!saved[origin]) throw Error('Open the private pairing link printed by Velvet Relay.')
   const b=await call('list')
-  options('team',b.teams);options('peer',['',...b.peers])
+  const snapshot=JSON.stringify(b)
+  if(auto===true&&previous===snapshot)return
+  previous=snapshot
+  const opened=Array.from(document.querySelectorAll('details[open]'),n=>n.parentNode.dataset.id)
+  $('project').textContent=demo?'Demo project':b.project||'Workspace'
+  options('team',[...b.teams,...(b.roles||[])]);options('peer',['',...b.peers])
+  $('nodes').hidden=demo||$('nodes').options.length<2
   $('list').replaceChildren()
   for(const [id,p] of Object.entries(b.proposals))card({...p,id,team:'Package change',goal:p.reason},true)
   el($('list'),'h2','Tasks · '+b.tasks.length)
   if(!b.tasks.length)el($('list'),'p','Submit a task above to review its route and approve the first step.').id='empty'
   b.tasks.slice().reverse().forEach(t=>card(t))
+  for(const section of document.querySelectorAll('section'))if(opened.includes(section.dataset.id)&&section.querySelector('details'))section.querySelector('details').open=true
 }
+$('peer').onchange=()=>{$('hint').textContent=$('peer').value?'This goal will be sent immediately to the selected node.':'Local tasks wait for your approval.'}
 $('refresh').onclick=refresh
 $('newtask').onsubmit=async e=>{
   e.preventDefault()
@@ -111,4 +174,5 @@ $('newtask').onsubmit=async e=>{
   $('goal').value='';await refresh()
 }
 refresh()
+if(!demo&&saved[origin])setInterval(()=>{if(!document.hidden)refresh(true)},3000)
 </script></html>

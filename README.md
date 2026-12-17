@@ -1,109 +1,70 @@
 # Velvet Relay
 
-A local team coordinator for OpenCode. Give it a goal, review who will work on it, and follow each handoff from your terminal or phone. A rejected design goes back to its author. A lesson can be tested on real prompts before you adopt it.
+**Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds a local task board, human approvals and handoffs to your existing OpenCode projects.
 
-Built independently from the workflows described on [AutoByteus](https://autobyteus.com/). The MCP server, SQLite board, CLI and web dashboard use the Python standard library. OpenCode supplies the default agent runtime.
+[Watch the 28-second demo](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
 
-## Start in this checkout
+## Install once for every project
 
-Use Python 3.10+ as `python` and OpenCode 2 with a configured model. OpenCode discovers [opencode.json](opencode.json) in this project. Review it before trusting the checkout.
+You'll need [OpenCode 2](https://opencode.ai/) with a working model, Python 3.10+ and curl. Run one command in your normal terminal.
 
-```sh
-opencode mcp list
-opencode
-```
-
-Look for **velvet connected**. If this is a newly opened directory, allow startup to finish and check again. Use `opencode reload` after changing the configuration. Try this request in OpenCode.
-
-> Use velvet_catalog and velvet_plan to create a research task to check the README, then an article task depending on its findings. Show me the IDs and wait for approval.
-
-In a second terminal run `python relay.py serve` and open its private link to inspect and approve tasks. Run `python relay.py watch` in a separate terminal to process approved work and synchronize remote results. Stop with Ctrl+C. Each worker step may use a paid model. Leave the watcher off to control individual calls.
-
-For a one-step test in PowerShell, run
+**Windows PowerShell**
 
 ```powershell
-$id = python relay.py new writer "Write a one-line description of this project"
-python relay.py show $id
-python relay.py approve $id
-python relay.py step $id
-python relay.py show $id
+curl.exe -fsSL https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/install.py | python -I -
 ```
 
-For other projects use `opencode mcp add velvet -- python /absolute/path/to/relay.py mcp` in the target directory. On Windows use the full path to your script. Run the operator commands from that same working directory with the same absolute script path. OpenCode 1 uses a different configuration layout. See [the MCP reference](https://opencode.ai/docs/mcp-servers/).
-
-## Workflows
-
-| Goal | How it works |
-| --- | --- |
-| Break up a request | `python relay.py split "goal"` asks the manager for a plan. `python relay.py plan examples/plan.json` loads a deterministic one. Each task starts pending. |
-| Build software | Designer → architect → engineer → reviewer → validator → reviewer → delivery → designer. Set `small: true` on a plan item for the low-risk route that skips architect and reviewer. |
-| Other disciplines | Use marketing, research, article, networking, video, planning or packages. A single role such as writer can also own a task. [Read the prompts](teams.py). |
-| Run and recover | `step ID` runs one role. `run ID` takes at most 12 steps. PASS advances, REVISE followed by an earlier role returns work, BLOCK or an unrecognized verdict pauses it. Repeated revisions pause for review. |
-| Give direction | `pause ID`, then `approve ID "additional direction"`. A pause or cancel invalidates a lease. An already running external command can still have side effects. Recover a lost running lease the same way. |
-| Follow up | `follow ID "goal"` reuses the team and prior reports. Add a target team for a transfer within the studio organization. Other organizations can be selected through MCP. Predecessors must finish first. |
-| Work inside chat | Call velvet_claim on an approved ID, carry out the returned role, then call velvet_report with the lease, evidence and verdict. This mode uses the current chat runtime. Use a worker for per-role runtime selection. |
-
-The console commands in the table follow `python relay.py`. Reports and file paths persist under `.velvet/` in the working directory. Set `VELVET_HOME` to change that directory consistently across all processes. The model sees the last 32,000 characters of prior evidence. Keep important files in the workspace. Two workers can claim separate tasks. Use separate workspaces for overlapping edits.
-
-## Build, import and improve teams
-
-* `python relay.py catalog` exports the active package as JSON. Ask the packages role to draft a change, then use velvet_propose or `python relay.py import examples/package.json`. Review with `show` before `approve ID`. Changes replace named entries. Agent prompts and routes are captured when a task is created. Approved skill text is refreshed on each claim.
-* `python relay.py import path/to/agent-teams/software-engineering-team` reads a local [AutoByteus team](https://github.com/AutoByteus/autobyteus-agents), agent.md and local skills/*/SKILL.md. You can also import an agent folder, skill folder or organization folder from a complete checkout. Keep the original folder hierarchy so shared references resolve. Package scripts, media, supplementary files and platform permissions stay outside the import.
-* Teams with handoffs start at the coordinator. An agent interprets the prose rules and ends its report with `NEXT exact_role_name`, `PASS` or `BLOCK`. The board validates the edge, saves the route actually taken and pauses for review every twelve transfers. See [the two-role example](examples/conditional.json). For organizations, member paths map to teams and transfer rules accompany the receiving task. Operators remain responsible for checking the interpretation and approving new tasks. Set `high_risk` on a small software task to keep the architecture and review stages.
-* `python relay.py improve writer "Begin greetings with Welcome aboard" examples/checks.json` asks the creator to revise the writer's reusable instructions, then compares both versions with the same prompts. This sends recent evaluation evidence to the creator. The operator can approve or discard the proposal.
-* `python relay.py feedback writer "Start each welcome with Welcome"` stages an instruction. Run `python relay.py eval writer examples/cases.json ID` with that pending proposal. Both versions run against each case. Review the exact, case-sensitive contains/forbid scores and raw outputs with `results`. Approve the change or `cancel ID`. If another package changed in the meantime, submit a fresh proposal.
-
-Evaluations execute real agent calls and can modify files. Use trusted prompts, a disposable workspace and comparable conditions. The simple text checks can reward an echoed requirement. They do not establish general quality.
-
-## Runtimes and media
-
-Copy [examples/config.json](examples/config.json) to `.velvet/config.json` for optional adapters. Assign an agent a runtime by adding `"runtime": "ollama"` to its entry in a package. OpenCode roles also accept `model` and `agent`. HTTP adapters use OpenAI-compatible chat completions with an optional `key_env` and provide text only. Set the loaded model name for Ollama, LM Studio, self-hosted or cloud services.
-
-Local command adapters read prompts from stdin and return plain text. An exact `{prompt}` argument is available for native executables that require it. This exposes the prompt in process listings. A `{model}` placeholder substitutes the configured model. Only the operator configuration can define executable paths. The sample includes Codex CLI, Claude Code, Antigravity and DeepSeek Harness. These are optional, separately installed integrations.
-
-| Runtime | Setup and scope |
-| --- | --- |
-| opencode | Default CLI. Uses the host's model and permission configuration. |
-| opencode-acp | Copy the sample config to use `opencode acp`. The ACP bridge declines requests for interactive permission. |
-| codex-app | Runs an ephemeral, read-only thread in the installed Codex App Server. |
-| claude-sdk | Install `claude-agent-sdk` in your Python environment. The SDK bridge uses no tools. |
-| grok | Requires an authenticated Grok Build CLI with `grok agent stdio`. Verified against recorded ACP messages only. |
-| autobyteus | Optional connection to an existing AutoByteus server. Install `websockets>=14`, edit server, definition, workspace and model, and optionally set key_env. Creates a run using GraphQL, sends a WebSocket message, reads text and requests termination. Tested with protocol fixtures only. |
-
-For captioned captures, install `playwright-core` locally and Chrome, then start `python relay.py serve` and run `node capture.cjs examples/shots.json frames`. Use a new output folder for each capture. The sample targets an offline dashboard demo. Review click instructions before using any real site. The capture helper uses a fresh browser profile. It sends no operator credentials.
-
-For a product video, ask the producer to plan a sequence and gather assets using available browser or capture tools. With FFmpeg on PATH, run
+**macOS or Linux**
 
 ```sh
-python video.py demo.mp4 intro.png walkthrough.mp4 ending.png --seconds 4 --audio narration.wav
+curl -fsSL https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/install.py | python3 -I -
 ```
 
-The renderer preserves aspect ratio, letterboxes to 720p, discards original clip audio and optionally adds a narration track. Capture, speech synthesis, caption design, live analytics, posting and event registration depend on tools and permissions in your runtime.
+This runs the [installer](install.py) from the latest release under your user account. It adds a global MCP server, a `/velvet` command and a launcher in `~/.local/bin`. It backs up existing settings before changing them. No repository checkout, pip packages or administrator access needed. To inspect the download first, save `install.py` and compare its SHA-256 with the release checksums.
 
-## Phones and remote work
+## Your first task
 
-* **Android**. On Windows with Android SDK platform 34 and build tools 35, run `./mobile/android/build.ps1 -Jdk "path/to/jdk"` in PowerShell. The debug APK is written to mobile/android/out. It uses a new local signing key on each build. The Android node picker opens the dashboard in a WebView and also offers a bundled offline demo. Long press a saved node to remove it.
-* **iOS**. Run `bash mobile/ios/simulator.sh` on macOS with Xcode and an iPhone simulator installed. For a signed device build, use [Relay.swift](mobile/ios/Relay.swift) as the app entry point of an iOS 17+ SwiftUI app. Pairing links live in Keychain. The native client handles node switching, submissions, reports, approvals, pauses, cancellations and follow-ups. Package review and remote dispatch are available on the web dashboard.
-* Paste the complete private HTTPS link into either app or scan the operator QR with the phone camera for browser access. Use only a trusted network and device. Open `/?demo` on the server to preview the dashboard with in-memory sample tasks.
+1. Restart OpenCode. In a project, enter a goal such as `/velvet Write a six-word welcome for the README`.
+2. In a terminal in that same folder, run **`velvet`**. The dashboard opens and watches for approved work.
+3. Review the proposed roles, click **Approve** and open **Reports and instructions** to read the result. Use `/velvet status` in OpenCode to check progress.
 
-The dashboard is a mobile web client. The default listener is loopback. Use a private HTTPS reverse proxy over your VPN and set `VELVET_URL` to its origin before starting `serve`. Install `qrcode` in the same Python environment for an optional terminal QR. Open the link or scan it on a trusted device. Use **Pair node** to paste other operator links into the same dashboard. The switcher stores those keys per browser origin. **Forget** clears the current entry in that origin. Restart with fresh keys to revoke access.
+Keep the terminal running while tasks execute. Each role can use paid model calls. Press Ctrl+C to stop the watcher. If you only want to inspect tasks, use `velvet serve`.
 
-To delegate to another machine, set a random `VELVET_PEER` on the receiving server. Use at least 32 random bytes, for example from `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Put the same secret in the sender's `VELVET_LAB_KEY` environment variable and configure the lab origin as in the example. Keep secrets outside Git. Restart the receiver with its separate, automatically generated operator key.
+[![A writer task goes from submission through approval to a real OpenCode report. Waiting time is shortened.](docs/demo.gif)](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay-demo.mp4)
 
-* `python relay.py send lab writer "Draft the summary"` sends the stated goal immediately. The remote operator reviews it before execution. The phone form works the same way.
-* velvet_delegate stages a peer request for outbound approval. After approval, `dispatch ID` or the watcher sends it. `sync ID` or the watcher retrieves reports using a task receipt. Only goals and reports travel, so arrange file sharing separately. Check the receiver before retrying an interrupted send.
-* To run a separate node locally, use `docker build -t velvet-relay .` then `docker run --rm -p 127.0.0.1:7800:7799 -v velvet-data:/data -e VELVET_PEER -e VELVET_URL=http://127.0.0.1:7800 velvet-relay`. This starts the board only. For workers use a second container with the same volume and a configured HTTP adapter or an image extended with your CLI. Pass `watch` as its command.
+## Work from a phone
 
-## Trust boundaries
+**Use [OpenCode Mobile](https://opencode.ai/mobile) for remote coding sessions.** Run `opencode pair --remote` on your computer, review its network prompt and scan the one-time QR in the official app within five minutes. Your computer runs the sessions and must stay online. The [remote connection](https://opencode.ai/docs/cli/web/) exposes your OpenCode server through an encrypted tunnel. Installing Velvet never enables it.
 
-Keep the server private. It serves plain HTTP and has no built-in TLS. Whoever holds the operator link can read the board and approve work. The peer token allows task submission and receipt-based polling. Both task text and returned history can contain sensitive information. Review prompts and avoid sending secrets. The SQLite file stores plaintext.
+In a paired session, ask OpenCode to use Velvet to plan a task or check its status. OpenCode's permission prompts and Velvet's task approvals are separate. Velvet's MCP tools cannot approve their own proposals.
 
-MCP has no approval tool. A local agent with shell or file access can still invoke the CLI or edit state. Use restricted runtime permissions and an isolated account or container for untrusted work. The board manages coordination. External actions, source control, workspace isolation and model billing remain under your runtime's control.
+**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/download/v0.3.0/VelvetRelay.apk) is a dedicated board for approvals.** You can also open the board in a phone browser. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
 
-## Verification and size
+## What the team does
 
-`python -m unittest -v` exercises the MCP transport, dependencies, revision loops, leases, packages, approvals, live subprocess evaluation with a fixture, peer HTTP and optional FFmpeg playback.
+![A completed writing task and a software plan awaiting approval](docs/board.png)
 
-`python live_check.py` runs a real conditional workflow and a two-node approval and delivery test with the installed OpenCode CLI. It starts two temporary boards and performs three model calls. The current working directory is visible to the model. Use a disposable project and review provider costs. The ordinary test suite never calls a paid model.
+| Choose | What happens |
+| --- | --- |
+| `writer` | One agent drafts a result. |
+| `software` | Design, architecture review, implementation, review, validation and delivery. A reviewer can send work back for revision. |
+| `research` or `article` | Turn a question into evidence, then route the findings to a writer and editor. |
+| `marketing`, `networking` or `video` | Prepare campaign drafts, event plans or a captioned demo using your available tools. |
 
-The size check compares every tracked line here, including documentation and tests, with a conservative sample from [AutoByteus workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7). At that revision, 4,489 distinct TypeScript and Vue blobs under 25,000 bytes yielded 462,163 physical lines across the server, core and web trees. [measure.py](measure.py) defines the exact filters. Run it with a local upstream checkout at that revision as the only argument. A partial clone using `--filter=blob:limit=25000 --no-checkout` is sufficient. The script fails if this repository exceeds 1% of that sample. This measures authored project size. It excludes the installed runtimes and makes no claim of identical behavior.
+<details>
+<summary>See the same report on desktop and mobile</summary>
+
+<img src="docs/report.png" width="72%" alt="Desktop report with the approval note and writer response"> <img src="docs/phone.png" width="23%" alt="Phone browser showing the writer report and Follow up button">
+
+</details>
+
+Each project stores its own tasks in `.velvet/`. Keep this folder out of Git. The board contains plaintext task history and may include sensitive material. Run workers only in trusted projects. A shell-enabled agent has the permissions of its local account.
+
+## Troubleshooting and removal
+
+- **Missing tools** — Run `opencode mcp list` from the project and look for `velvet connected`. Give OpenCode a few seconds after startup. Check for a project configuration overriding the global entry.
+- **Launcher unavailable** — Add `~/.local/bin` to PATH or use the full path printed by the installer. On PowerShell, run `& "$HOME\.local\bin\velvet.cmd"`.
+- **Update** — Run the install command again. The installer stops if another program owns a conflicting entry.
+- **Remove** — Run `python "$HOME/.local/share/velvet-relay/uninstall.py" --remove` on Windows or `python3 "$HOME/.local/share/velvet-relay/uninstall.py" --remove` on macOS/Linux. This keeps project history, version files and backups.
+
+See the [operator guide](GUIDE.md) for custom teams, skill evaluations, Docker, mixed runtimes, remote nodes and local development. Velvet Relay is an independent project inspired by [AutoByteus](https://autobyteus.com/).
