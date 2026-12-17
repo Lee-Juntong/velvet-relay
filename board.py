@@ -21,6 +21,8 @@ def board():
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT data FROM state WHERE id=1").fetchone()
         b = json.loads(row[0]) if row else dict(package=DEFAULT, tasks={}, proposals={}, version=0, results=[])
+        for section in ("flows", "conditions"):
+            b["package"].setdefault(section, {})
         yield b
         data = json.dumps(b)
         if not row or data != row[0]:
@@ -43,6 +45,8 @@ def new(b, goal, team="software", small=False, needs=(), context=""):
     require(all(r in package["agents"] for r in steps), "Unknown team or agent")
     task = dict(id=uid(), team=team, goal=goal, steps=steps, index=0, needs=list(needs),
                 status="pending", history=[], roles={r: package["agents"][r] for r in steps})
+    if package["flows"].get(team):
+        task.update(flow=package["flows"][team], steps=steps[:1])
     if context:
         record(task, "context", context)
     b["tasks"][task["id"]] = task
@@ -57,7 +61,9 @@ def plan(tasks: list):
         for spec in tasks:
             after = spec.get("after", [])
             require(all(type(i) is int and 0 <= i < len(ids) for i in after), "Invalid predecessor")
-            t = new(b, spec["goal"], spec.get("team", "software"), spec.get("small", False), [ids[i] for i in after])
+            small = spec.get("small", False)
+            require(type(small) is bool, "small must be a boolean")
+            t = new(b, spec["goal"], spec.get("team", "software"), small and not spec.get("high_risk"), [ids[i] for i in after])
             ids.append(t["id"])
         return ids
 
@@ -132,7 +138,8 @@ def handoff(task: str, goal: str, team: str = "", org: str = "studio"):
         source = old["team"]
         team = team or source
         require(team == source or team in b["package"]["orgs"][org].get(source, []), "Route denied")
-        return new(b, goal, team, needs=[task])["id"]
+        rules = b["package"]["conditions"].get(org, {}).get(source, {}).get(team, [])
+        return new(b, goal, team, needs=[task], context="\n".join(rules))["id"]
 
 
 def briefing(package, role, spec, goal, context):
@@ -152,7 +159,14 @@ def brief(b, t):
     spec = t["roles"][role]
     history = [f'{d["goal"]}\n' + "\n".join(h["text"] for h in d["history"]) for d in deps]
     history += [f'{h["role"]} ({h["outcome"]}): {h["text"]}' for h in t["history"]]
-    return dict(role=role, spec=spec, prompt=briefing(b["package"], role, spec, t["goal"], "\n".join(history)))
+    prompt = briefing(b["package"], role, spec, t["goal"], "\n".join(history))
+    if "flow" in t:
+        choices = t["flow"].get(role, {})
+        prompt += ("\nConditional workflow overrides other routing instructions. Select an allowed destination "
+                   "whose rules apply. State the evidence and end with NEXT <exact destination>. "
+                   "Use PASS only for completed work, BLOCK if stuck. No REVISE. Destinations and rules:\n"
+                   + json.dumps(choices, ensure_ascii=False))
+    return dict(role=role, spec=spec, prompt=prompt)
 
 
 def claim(task: str):
@@ -164,14 +178,23 @@ def claim(task: str):
         return dict(job, lease=t["lease"])
 
 
-def report(task: str, lease: str, text: str, outcome: str, revise: str = ""):
-    """Finish a step with evidence and outcome pass, block or revise. For revise name an earlier role."""
+def report(task: str, lease: str, text: str, outcome: str, revise: str = "", target: str = ""):
+    """Report pass, block, revise (set revise to earlier role) or next (set target to a permitted destination)."""
     with board() as b:
         t = b["tasks"][task]
         require(t["status"] == "running" and t["lease"] == lease, "Expired lease")
         index, steps = t["index"], t["steps"]
-        require(outcome in ("pass", "block", "revise"), "Bad outcome")
-        record(t, steps[index], text, outcome)
+        require(outcome in ("pass", "block", "next" if "flow" in t else "revise"), "Bad outcome")
+        if outcome == "next":
+            require(target in t["flow"].get(steps[index], {}), "Invalid destination")
+            steps.append(target)
+            index += 1
+            record(t, steps[index-1], text, "next")
+            if index % 12 == 0:
+                record(t, "system", "Review long workflow before continuing.")
+                outcome = "block"
+        else:
+            record(t, steps[index], text, outcome)
         if outcome == "revise" and sum(h["outcome"] == "revise" for h in t["history"][-12:]) >= 4:
             record(t, "system", "Revision limit reached. Review before continuing.")
             outcome = "block"

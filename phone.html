@@ -24,6 +24,9 @@ progress{width:100%;accent-color:#702351;height:7px}#empty{color:#665b64}#goal{m
 <main id="list"></main>
 <script>
 const $=id=>document.getElementById(id), store='velvet.nodes', origin=location.origin
+const demo=location.hostname==='demo.invalid'||location.search==='?demo'
+const sample={teams:['software','article','marketing'],peers:[],proposals:{},tasks:[
+  {team:'software',steps:['designer','engineer','validator','delivery'],index:2,goal:'Verify the new search filter',status:'paused',id:'sample',history:[{role:'engineer',outcome:'pass',text:'Added a filter and three tests.'}]}]}
 let saved=JSON.parse(localStorage.getItem(store)||'{}')
 function remember(url){
   if(!['http:','https:'].includes(url.protocol)||!url.hash) throw Error('Use the complete private pairing link')
@@ -38,6 +41,14 @@ $('pair').onclick=()=>{const s=prompt('Paste a trusted node pairing link');if(s)
 $('forget').onclick=()=>{delete saved[origin];localStorage.setItem(store,JSON.stringify(saved));location.reload()}
 async function call(action,data={}){
   $('err').textContent=''
+  if(demo){
+    const t=sample.tasks.find(x=>x.id===data.id)
+    if(action==='list')return sample
+    if(action==='show')return t
+    if(action==='new'||action==='follow')sample.tasks.push({...data,id:String(sample.tasks.length),team:data.team||t.team,status:'pending',steps:['designer','engineer'],index:0,history:[]})
+    else t.status={approve:'ready',pause:'paused',cancel:'cancelled'}[action]
+    return
+  }
   const res=await fetch('/board',{method:'POST',headers:{Authorization:'Bearer '+saved[origin],'Content-Type':'application/json'},body:JSON.stringify({action,...data})})
   const value=await res.json()
   if(!res.ok) throw Error(value)
@@ -80,14 +91,17 @@ function card(t,proposal=false){
   }
 }
 async function refresh(){
-  if(!saved[origin]) throw Error('Open the private pairing link printed by Velvet Relay.')
+  if(demo){
+    $('host').textContent='Offline demo · Session only'
+    for(const key of ['nodes','forget','pair'])$(key).hidden=true
+  }else if(!saved[origin]) throw Error('Open the private pairing link printed by Velvet Relay.')
   const b=await call('list')
   options('team',b.teams);options('peer',['',...b.peers])
   $('list').replaceChildren()
   for(const [id,p] of Object.entries(b.proposals))card({...p,id,team:'Package change',goal:p.reason},true)
   el($('list'),'h2','Tasks · '+b.tasks.length)
   if(!b.tasks.length)el($('list'),'p','Submit a task above to review its route and approve the first step.').id='empty'
-  b.tasks.reverse().forEach(t=>card(t))
+  b.tasks.slice().reverse().forEach(t=>card(t))
 }
 $('refresh').onclick=refresh
 $('newtask').onsubmit=async e=>{

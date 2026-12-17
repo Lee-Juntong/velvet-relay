@@ -1,0 +1,17 @@
+name: Check Velvet Relay
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -v
+      - run: git ls-files -z | xargs -0 cat | awk 'END { print NR, "tracked lines"; exit (NR > 4621) }'
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mobile/ios/simulator.sh

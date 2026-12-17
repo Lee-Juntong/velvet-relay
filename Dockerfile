@@ -1,6 +1,6 @@
 FROM python:3.13-slim
 WORKDIR /app
-COPY board.py teams.py worker.py node.py relay.py video.py phone.html ./
+COPY board.py teams.py worker.py node.py relay.py video.py phone.html packages.py bridges.py ./
 RUN mkdir /data && chown 10001 /data
 USER 10001
 ENV VELVET_HOME=/data PYTHONUNBUFFERED=1

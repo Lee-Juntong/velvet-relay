@@ -2,7 +2,7 @@
 import argparse
 import inspect
 import json
-from pathlib import Path
+from packages import read, package
 import sys
 import time
 
@@ -23,7 +23,7 @@ def tool_schema(fn):
     if fn == db.plan:
         props["tasks"]["items"] = dict(type="object", required=["goal"], properties={
             "goal": dict(type="string"), "team": dict(type="string"), "small": dict(type="boolean"),
-            "after": dict(type="array", items=dict(type="integer", minimum=0))})
+            "high_risk": dict(type="boolean"), "after": dict(type="array", items=dict(type="integer", minimum=0))})
     required = [n for n, p in params.items() if p.default is inspect.Parameter.empty]
     return dict(name=fn.__name__, description=fn.__doc__,
                 inputSchema=dict(type="object", properties=props, required=required, additionalProperties=False))
@@ -62,30 +62,6 @@ def mcp():
         except Exception:
             response.update(error=dict(code=-32700, message="Malformed message"))
         print(json.dumps(response), flush=True)
-
-
-def read(path):
-    return json.loads(Path(path).read_text(encoding="utf-8-sig"))
-
-
-def package(path):
-    root = Path(path).resolve()
-    if root.is_file():
-        return read(root)
-    spec = read(root / "team-config.json")
-    agents, skills = {}, {}
-    for member in spec["members"]:
-        require(member["refType"] == "agent", "Flatten nested teams first")
-        shared = member.get("refScope") == "shared"
-        parent = ((root.parent.parent if shared else root) / "agents").resolve()
-        folder = (parent / member["ref"]).resolve()
-        require(folder.is_relative_to(parent), "Invalid agent path")
-        name = root.name + "." + member["memberName"]
-        files = sorted(folder.glob("skills/*/SKILL.md"))
-        names = [name + "." + p.parent.name for p in files]
-        skills.update({k: p.read_text(encoding="utf-8") for k, p in zip(names, files)})
-        agents[name] = dict(prompt=(folder / "agent.md").read_text(encoding="utf-8"), skills=names)
-    return dict(agents=agents, teams={root.name: list(agents)}, skills=skills)
 
 
 def watch():

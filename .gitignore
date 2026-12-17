@@ -7,3 +7,8 @@ node_modules/
 *.mp4
 .opencode/
 *.log
+mobile/android/out/
+*.apk
+*.jks
+*.xcuserstate
+xcuserdata/

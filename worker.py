@@ -4,6 +4,8 @@ import os
 import re
 import subprocess
 import shutil
+import sys
+from pathlib import Path
 import urllib.request
 
 from board import board, briefing, claim, home, inspect_task, plan, report
@@ -30,6 +32,10 @@ def run(spec, prompt):
         with urllib.request.urlopen(req, timeout=timeout) as response:
             return json.load(response)["choices"][0]["message"]["content"].strip()
     args = adapter.get("command")
+    kind = adapter.get("bridge", runtime)
+    if kind in ("codex-app", "claude-sdk", "autobyteus", "grok", "acp"):
+        args = [sys.executable, str(Path(__file__).with_name("bridges.py"))]
+        prompt = json.dumps(dict(kind=kind, adapter=adapter, prompt=prompt, model=model))
     if runtime == "opencode" and not args:
         args = ["opencode", "run"]
         if model:
@@ -58,14 +64,16 @@ def work(task, limit=12):
             output = run(job["spec"], job["prompt"])
             line = output.splitlines()[-1].strip()
             current = inspect_task(task)
-            if line.startswith("REVISE ") and line[7:] in current["steps"][:current["index"]]:
+            if line.startswith("NEXT ") and line[5:] in current.get("flow", {}).get(job["role"], {}):
+                result, target = "next", line[5:]
+            elif "flow" not in current and line.startswith("REVISE ") and line[7:] in current["steps"][:current["index"]]:
                 result, target = "revise", line[7:]
             else:
                 result, target = ("pass" if line == "PASS" else "block"), ""
         except Exception as error:
             output, result, target = f"Runtime error: {type(error).__name__} {str(error)[:200]}", "block", ""
         try:
-            status = report(task, job["lease"], output, result, target)
+            status = report(task, job["lease"], output, result, revise=target, target=target)
         except ValueError:
             if inspect_task(task)["status"] in ("cancelled", "paused"):
                 return inspect_task(task)["status"]

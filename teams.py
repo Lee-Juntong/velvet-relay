@@ -33,7 +33,7 @@ DEFAULT = dict(agents={k: dict(prompt=v) for k, v in ROLES.items()},
                teams={k: v.split() for k, v in TEAMS.items()},
                orgs={"studio": {"research": ["software", "article", "marketing"],
                                 "software": ["video", "marketing"], "article": ["marketing"],
-                                "marketing": ["networking", "video"]}}, skills={})
+                                "marketing": ["networking", "video"]}}, skills={}, flows={}, conditions={})
 
 
 def require(condition, message):
@@ -63,6 +63,15 @@ def merge(base, patch):
         require(isinstance(routes, dict), name)
         for source, targets in routes.items():
             require(isinstance(targets, list) and all(t in result["teams"] for t in [source, *targets]), f"Bad route in {name}")
+    for section in ("flows", "conditions"):
+        for name, graph in result[section].items():
+            members = result["teams"][name] if section == "flows" else result["orgs"][name]
+            for src, edges in graph.items():
+                require(src in members and isinstance(edges, dict), "Invalid source")
+                allowed = members if section == "flows" else members[src]
+                for target, rules in edges.items():
+                    require(target in allowed and isinstance(rules, list) and rules and
+                            all(isinstance(s, str) and s.strip() for s in rules), "Invalid handoff")
     return result
 
 
