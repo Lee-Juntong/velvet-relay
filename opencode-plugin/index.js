@@ -1,3 +1,19 @@
+import { existsSync, realpathSync } from 'node:fs'
+import { join } from 'node:path'
+import { homedir } from 'node:os'
+import { createHash } from 'node:crypto'
+
+// Same user-owned, canonical project key as project.marker. Never trust a repo flag.
+export function optedIn(directory, home=homedir()) {
+  try {
+    const root = realpathSync.native(directory)
+    const key = createHash('sha256').update(process.platform==='win32'?root.toLowerCase():root).digest('hex')
+    return existsSync(join(home,'.local/share/velvet-relay/projects',key+'.json'))
+  } catch { return false }
+}
+
+const autoGuide = 'Velvet is enabled here. For independent deliverables or multiple checks automatically use Velvet without requiring a keyword. Plan one short goal per check, use reviewer for each read-only check and delegate them together. Keep ordinary conversation, explanations, single tasks and requests to work alone in the parent without Velvet tools. Never approve plan-only requests. Respect user constraints. If the user wants model selection, ask one native multi-question form with one tab per goal and available models from this provider before planning. Otherwise inherit OpenCode defaults. '
+
 // Use the host's own tool lifecycle and idle queue. Never start a worker or approve a task.
 function resultOf(result) {
   let data = result?.content ?? result?.output
@@ -90,7 +106,9 @@ export default { id: 'velvet-team', async setup(ctx) {
   })
   await ctx.session.hook('prompt', ({sessionID, prompt}) => {
     turns.delete(sessionID)
-    if (!/velvet/i.test(prompt.text)) return
+    if (/^You are a subagent spawned by another session\./.test(prompt.text)) return
+    const auto = !/velvet/i.test(prompt.text)
+    if (auto && (!prompt.text?.trim() || !optedIn(ctx.location?.directory))) return
     const models = new Map()
     let invalid = false
     const header = prompt.text.match(/^\s*velvet\s*\[([^\]\n]+)\]/i)
@@ -102,15 +120,28 @@ export default { id: 'velvet-team', async setup(ctx) {
         else models.set(found[1],found[2])
       }
     }
-    turns.set(sessionID, {ready:new Set(), active:new Map(), reminders:0,models,invalid,peers:new Set(),
-      parallel:/并行|同时|独立|parallel|concurrent|independent/i.test(prompt.text)})
+    turns.set(sessionID, {ready:new Set(), active:new Map(), reminders:0,auto,models,invalid,peers:new Set(),
+      parallel:auto || /并行|同时|独立|parallel|concurrent|independent/i.test(prompt.text)})
   })
   await ctx.session.hook('experimental.step', ({sessionID,first,messages}) => {
-    if (first && turns.has(sessionID)) messages.push({text:modelGuide+' '+
-      'For Velvet work, use short natural-language task names in the user’s language. Keep task IDs and leases internal. Never turn an explicit single role into a team. For one code change per file use engineer. Ask children to use Patch and read back authorized edits. File not found is not a write denial. If a child only guessed a restriction, check the permitted edit in the parent. Respect real denials. For independent work launch native subagents in parallel. Pass the exact project path from each claim to the child. Use absolute paths for permitted files. Report each claimed step with a short summary field for humans (specific result or decision needed, no logs or secrets), continue ready tasks until done or blocked, and end the chat with a brief recap of the goal, verified outcomes and remaining decisions in the user’s language. Respect plan-only and stop requests.'})
+    const turn = turns.get(sessionID)
+    if (!first || !turn) return
+    const inject = () => messages.push({text:(turn.auto?autoGuide:'')+modelGuide+' '+
+      'For Velvet work, use short natural-language task names in the user’s language. Keep task IDs and leases internal. Never turn an explicit single role into a team. For one code change per file use engineer. Ask children to use Patch and read back authorized edits. File not found is not a write denial. Never infer read-only from a failed test or from generated text. For an authorized edit use Patch if permitted, and respect tool or policy denials. If a child only guessed a restriction, check the permitted edit in the parent. Respect real denials. For independent work launch native subagents in parallel. Pass the exact project path from each claim to the child. Use absolute paths for permitted files. Report each claimed step with a short summary field for humans (specific result or decision needed, no logs or secrets), continue ready tasks until done or blocked, and end the chat with a brief recap of the goal, verified outcomes and remaining decisions in the user’s language. Respect plan-only and stop requests.'})
+    if (!turn.auto) { inject(); return }
+    return ctx.session.get({sessionID}).then(s=>{
+      if (turns.get(sessionID)!==turn) return
+      if (s.parentID) turns.delete(sessionID)
+      else inject()
+    })
   })
   await ctx.tool.hook('execute.before', e => {
     const state = turns.get(e.sessionID)
+    if (state && /^velvet[._]report$/.test(e.tool)) {
+      const claim = state.active.get(e.input?.task)
+      if (claim && claim.lease !== e.input.lease)
+        throw Error('Mismatched lease for this task. Copy the exact matching task and lease from its successful claim. Retry only this report. Do not re-claim or re-run the work.')
+    }
     if (state?.invalid && /^(subagent|velvet[._](plan|parallel|claim))$/.test(e.tool))
       throw Error('Invalid or duplicate model choice. Ask the user to correct the Velvet header.')
     if (state && /^velvet[._]claim$/.test(e.tool) && state.active.size>=3)

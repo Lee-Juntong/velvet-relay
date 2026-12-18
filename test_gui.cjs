@@ -358,3 +358,48 @@ test('No silent fallback for ambiguous model targets or absent native tools',asy
   h.context({sessionID:id,tools})
   assert.deepEqual(tools,{})
 })
+
+test('Project activation uses a user marker and skips native child prompts',async()=>{
+  const {ctx,id,callbacks:h}=host26()
+  const {default:plugin,optedIn}=await import('./opencode-plugin/index.js')
+  const path=require('node:path'), os=require('node:os'), dir=fs.mkdtempSync(path.join(os.tmpdir(),'velvet-'))
+  const marker=path.join(dir,'.local/share/velvet-relay/projects')
+  const name=fs.realpathSync.native(dir)
+  const hash=require('node:crypto').createHash('sha256').update(process.platform==='win32'?name.toLowerCase():name).digest('hex')
+  const file=path.join(marker,hash+'.json')
+  assert.equal(optedIn(dir,dir),false)
+  fs.mkdirSync(marker,{recursive:true})
+  fs.writeFileSync(file,'{}')
+  assert.equal(optedIn(dir,dir),true)
+  assert.equal(optedIn(marker,dir),false)
+  const prev=process.env.HOME, profile=process.env.USERPROFILE
+  try {
+    process.env.HOME=process.env.USERPROFILE=dir
+    ctx.location={directory:dir}
+    ctx.session.get=async({sessionID})=>sessionID===id?{}:{parentID:id}
+    await plugin.setup(ctx)
+    async function turn(sessionID) {
+      const messages=[]
+      h.prompt({sessionID,prompt:{text:'核对原价和免邮'}})
+      await h['experimental.step']({sessionID,first:true,messages})
+      return messages
+    }
+    assert.match((await turn(id))[0].text,/automatically use Velvet/)
+    assert.deepEqual(await turn('child'),[])
+    fs.unlinkSync(file)
+    assert.deepEqual(await turn(id),[])
+  } finally {
+    if (prev===undefined) delete process.env.HOME
+    else process.env.HOME=prev
+    if (profile===undefined) delete process.env.USERPROFILE
+    else process.env.USERPROFILE=profile
+    fs.rmSync(dir,{recursive:true,force:true})
+  }
+})
+test('A copied lease from the wrong task cannot be reported',async()=>{
+  const {h,id,tool,jobs}=await batchHost()
+  const e={sessionID:id,tool:'velvet_report',input:{task:jobs[0].task,lease:'other'}}
+  assert.throws(()=>h['execute.before'](e),/Retry only this report/)
+  e.input.lease='private'
+  assert.doesNotThrow(()=>h['execute.before'](e))
+})

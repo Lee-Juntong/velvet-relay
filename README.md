@@ -2,7 +2,7 @@
 
 **Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds task tracking, human approvals and handoffs to your existing OpenCode projects, using OpenCode's built-in subagents for independent role work.
 
-[Watch the OpenCode session demo](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Developer guide and feature comparison](DEV.md) · [中文摘要](docs/CHAT_SUMMARY.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
+[Watch Desktop + Android](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · [Watch the multi-round checkout investigation](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-checkout.mp4) · [Operator guide](GUIDE.md) · [Developer guide and feature comparison](DEV.md) · [中文摘要](docs/CHAT_SUMMARY.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
 
 ## Install once for every project
 
@@ -29,6 +29,20 @@ Restart OpenCode and enable **Velvet Team** when Desktop asks. In your project s
 The Velvet task history keeps role instructions, evidence, review findings and handoffs. The parent session stays in your OpenCode conversation and can run up to three independent roles concurrently in native OpenCode child sessions. Tasks with dependencies wait their turn. No separate worker or dashboard is needed for ordinary work. Use `/velvet status` to inspect the board. Start `velvet` only when you want the optional visual task board, mobile approvals, or remote-node features.
 
 [![OpenCode coordinates two Velvet roles, launches built-in subagents, and records the results in the same project session](docs/opencode-session.png)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4)
+
+## Let the project dispatch work
+
+On OpenCode 2.6 run `velvet mobile choose` once and select a trusted folder. Reload OpenCode. This enables both automatic delegation and the conversation card there. Projects already selected for cards inherit automatic delegation on upgrade. Independent jobs can use extra model tokens. Select the folder again to disable both features. Elsewhere, invoke Velvet explicitly.
+
+Try **“Check the subtotal, discount and shipping on this order. Let me pick the models. Two $60 items, 20% off, free shipping from $100 after discounts, otherwise $8.”** Omit the model request to use native defaults. The coordinator decides when the work can be split. Single questions stay in chat by design.
+
+[![Three native reviewers working in the same Desktop and Android conversation](docs/parallel-live.jpg)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4)
+
+[Watch the phone handoff](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · Choose Terra, Sol and Astra in the official mobile client. Overlapping work is shown at half speed. The emulator exited during the run. The last shot shows the same conversation after reconnecting.
+
+[![Third review round in the checkout investigation](docs/checkout-live.jpg)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-checkout.mp4)
+
+[Watch the longer case](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-checkout.mp4) · Six reviews in three batches diagnose two checkout bugs, verify regression tests and evaluate a new shipping threshold across 400 simulated orders. OpenCode wrote the tests. Codex edited the sample locally after the coordinator stopped. The final report needed a retry. Both videos are edited screen recordings with Chinese dialogue and English captions.
 
 ## Run independent reviews together
 
@@ -73,7 +87,7 @@ The 24-second recording shows the actual Desktop session after verification, ope
 
 ### Choose a project once
 
-Run **`velvet mobile choose`** on the computer. Pick a trusted project folder, confirm, then reload OpenCode in that folder. Pick an enabled folder again to turn cards off. If Python has no Tk folder picker, use the terminal instead.
+Run **`velvet mobile choose`** on the computer. Pick a trusted project folder, confirm, then reload OpenCode in that folder. Pick an enabled folder again to turn automatic delegation and cards off. If Python has no Tk folder picker, use the terminal instead.
 
 ```sh
 velvet mobile enable
@@ -85,7 +99,7 @@ Use **`velvet mobile enable "path/to/project"`** to select a different folder, o
 
 ### Read the result in the conversation
 
-Ask **“Use Velvet to review the checkout and refund flows in parallel. Tell me what needs my decision.”** In the official Android app, scroll to the plan tool call. **Chat summary** shows task names, progress, findings and blockers. **Your agent team** follows the coordinator and native child sessions. The visible card refreshes every three seconds during work. No separate Velvet APK, recurring command or operator link is required.
+Ask **“Use Velvet to review the checkout and refund flows in parallel. Tell me what needs my decision.”** In the official Android app, scroll to the plan tool call. **Chat summary** shows task names, progress, findings and blockers. **Your agent team** follows the coordinator and native child sessions. The visible card requests updates every second during active work and every three seconds otherwise. No separate Velvet APK, recurring command or operator link is required.
 
 <img src="docs/mobile-summary.png" width="330" alt="Official OpenCode Android conversation showing the selected model, verified result and native team">
 

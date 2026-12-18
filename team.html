@@ -97,9 +97,9 @@ function render(data){
   finished=data.finished
   note.className=data.warning?'warn':''
   note.textContent=data.warning ? (zh?'暂时只能显示任务状态':data.warning) : finished ?
-    (zh?'本次流程已结束':'Workflow closed') : (zh?'每 3 秒自动刷新':'Live · refreshes every 3 seconds')
+    (zh?'本次流程已结束':'Workflow closed') : (zh?'自动刷新中':'Live · auto-refreshing')
   size()
-  schedule(data.warning ? 10000 : 3000)
+  schedule(data.warning ? 10000 : data.tasks.some(t=>t.state==='Running') ? 1000 : 3000)
 }
 addEventListener('message',e=>{
   if(e.source!==parent || e.data?.jsonrpc!=='2.0')return
@@ -124,5 +124,5 @@ addEventListener('message',e=>{
 })
 document.addEventListener('visibilitychange',()=>schedule(0))
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule(0)}).observe($('main'))
-send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'velvet-team',version:'0.8.0'},appCapabilities:{}},1)
+send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'velvet-team',version:'0.9.0'},appCapabilities:{}},1)
 </script>

@@ -102,7 +102,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.8.0"), capabilities=dict(tools={}, resources={}))
+        serverInfo=dict(name="velvet-relay", version="0.9.0"), capabilities=dict(tools={}, resources={}))
     if method == "ping":
         return {}
     if method == "resources/list":

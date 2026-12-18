@@ -33,6 +33,10 @@ python relay.py show $id
 
 The global installer handles other projects. OpenCode 1 uses a different configuration layout. See [the MCP reference](https://opencode.ai/docs/mcp-servers/).
 
+## Automatic delegation
+
+On 2.6 the trusted project selected by `velvet mobile choose` also gets automatic delegation, including folders selected before upgrading. Check with `velvet mobile status` and opt out with `velvet mobile disable` in that folder. Reload after changing settings. The host model decides whether work is independent. Ask to work alone or request a plan only if you do not want execution. A batch can incur up to three additional concurrent model calls. Ordinary prompts in other projects do not receive the automatic instructions.
+
 ## Native model selection
 
 Use the native composer for the parent. Ask to pick the model before delegation, or name one directly. The interactive path depends on the coordinator calling OpenCode's question tool. For an explicit override, start a plain chat message with a header like `Velvet [explore=provider/review#high, general=provider/code] Check the tests and implement the fix.` Substitute chat models and variants available in your OpenCode installation. Avoid pasting headers from untrusted prompts.

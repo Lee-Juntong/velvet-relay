@@ -1,10 +1,10 @@
-# Velvet Relay development guide · 0.8.0
+# Velvet Relay development guide · 0.9.0
 
 Reviewed on 2026-12-18 against [AutoByteus](https://autobyteus.com/), the [sampled workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7) and [OpenCode project configuration](https://opencode.ai/docs/config/). [中文交接摘要](docs/CHAT_SUMMARY.md)
 
 ## Feature comparison
 
-Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last three rows track Velvet-specific requirements.
+Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last four rows track Velvet-specific requirements.
 
 | Capability | Implementation and owner | Status | Evidence | Limit or next check |
 | --- | --- | --- | --- | --- |
@@ -28,6 +28,7 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 | Project selection | project.py, local OpenCode configuration and private user state | Verified | test_project_choice | CLI verified, Tk picker requires a graphical environment |
 | Select a child model | OpenCode question and subagent tools, 2.6 input hook | Verified | test_gui.cjs | One provider tested live, multi-provider routing uses fixtures |
 | Parallel native reviewers | OpenCode 2.6 subagent executor plus SQLite lease reservation | Verified | check_parallel.py | Two or three claimed jobs per batch, tested with Explore |
+| Keyword-free dispatch | Project marker and parent step hook | Verified | test_gui.cjs | Coordinator chooses task boundaries, extra model calls possible |
 
 ## Implementation
 
@@ -35,7 +36,15 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 2. OpenCode owns child execution, permissions and chat. The coordinator owns leases, outcomes and a short public result per step. A successful child can still leave work paused. Only a final accepted role marks a task done.
 3. A selected project advertises an MCP App on plan. The client passes its resource URI in tool metadata. The card uses the host bridge to read only this plan and the current native session family. The server filters the most recent 100 unarchived sessions to the exact directory. Older sessions may disappear from the roster.
 4. The summary combines counts with natural-language goals and explicit result sentences. It never extracts chain of thought or full role history. Summary text is model-authored and must be checked against the evidence. A new approval clears the prior blocker. Without a summary the card shows goal and state. Chinese goals select Chinese labels.
-5. The visible app polls every three seconds while work is open, retries delayed reads and stops after tasks close and no visible member is active. Disabled projects reject resource reads. The host can retain old rendered content. Treat the capability and conversation as private.
+5. The visible app requests updates after one second for running tasks and three seconds for other open states, retries delayed reads and stops after tasks close and no visible member is active. Disabled projects reject resource reads. The host can retain old rendered content. Treat the capability and conversation as private.
+
+## Project automation and recorded checks
+
+The 2.6 plugin reads the same canonical directory hash as project.py under the user's home directory. Existing card selections opt in on upgrade. The parent receives instructions on the first step. Native children skip automatic dispatch. Named choices remain available and optional. A question about free shipping used no tools. A receipt with two calculations and no keyword or model hint used two Terra children with 3,866 ms shared busy time. Task decomposition depends on the model. Each batch has deterministic launch and lease checks.
+
+Windows Desktop 2.6.3 and official Android 0.9.11 on API 35 shared one parent. A natural request asked for three calculations and model choices. Android answered the native questions. The session exports matched each child's title and assistant model. Terra checked the subtotal, Sol the discount and Astra the shipping rule. The first run started within 126 ms with 3,797 ms overlap. An independent repeat started within 89 ms with 4,359 ms overlap. Both emulators exited during execution. The video uses only the first conversation and shows the recovered summary after reconnecting. The two clients can refresh at different times.
+
+The separate Desktop case used cents and two deliberate defects in a disposable module. Two reviewers identified flooring and a pre-discount shipping check. The parent wrote three failing Node tests but inferred a write restriction without attempting the implementation patch. Codex changed the implementation locally to round subtotal × 4 / 5 and charge 800 cents below 24,000 discounted cents. Three suites of assertions passed. Two more reviewers verified the boundaries. A third pair compared thresholds of 240 and 230 yuan on 100 orders each at 287.49, 287.50, 294 and 300. Shipping revenue fell from 2,400 to 800 yuan. Net profit cannot be inferred. The coordinator retried one miscopied lease after a reminder. The release adds a matching-claim check before submission. The three pairs overlapped by 24,098 ms, 24,481 ms and 32,180 ms respectively.
 
 ## Parallel review check
 

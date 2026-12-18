@@ -13,7 +13,7 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.8.0"
+VERSION = "0.9.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
          "project.py phone.html team.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
          "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs "
