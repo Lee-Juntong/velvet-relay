@@ -45,6 +45,7 @@ unfinished dependency.
 
 Keep role lenses meaningfully distinct and check actual artifacts. OpenCode subagents use their configured model
 or inherit the parent model. Do not claim separate models were used unless the child configuration proves it.
+When the user wants to pick models, use OpenCode's models tool and question picker before delegating. Offer the native default and available chat models per requested role. Only pass subagent.model for an explicit choice. Resolve the exact provider/model or provider/model#variant. If unavailable ask before switching. Continue related work in the existing native child via sessionID and wait for background results without polling.
 Use only the tools needed for the user's goal.
 Pause for confirmation before destructive changes, external publication, outreach, or actions beyond the user's
 request. Never reveal API keys, board tokens, or remote pairing links.

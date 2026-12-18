@@ -1,4 +1,4 @@
-# Velvet Relay development guide · 0.7.0
+# Velvet Relay development guide · 0.7.1
 
 Reviewed on 2026-12-18 against [AutoByteus](https://autobyteus.com/), the [sampled workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7) and [OpenCode project configuration](https://opencode.ai/docs/config/). [中文交接摘要](docs/CHAT_SUMMARY.md)
 
@@ -26,6 +26,7 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 | Vertical apps and SDK including Lead Radar and Proofline | No bundled equivalent | Missing | README.md | Requires dedicated product workflows and SDK |
 | Live team and human chat summary | OpenCode MCP Apps, team.html and report summaries | Verified | test_summary_scope | Plan-scoped inline view, no persistent mobile sidebar |
 | Project selection | project.py, local OpenCode configuration and private user state | Verified | test_project_choice | CLI verified, Tk picker requires a graphical environment |
+| Select a child model | OpenCode question and subagent tools, 2.6 input hook | Verified | test_gui.cjs | One provider tested live, multi-provider routing uses fixtures |
 
 ## Implementation
 
@@ -45,5 +46,7 @@ Use a disposable trusted project, OpenCode 2.6.3 and [official Android 0.9.11](h
 - Prior Desktop 2.6.3 evidence and remaining permission limitations are in [the guide](GUIDE.md#verification-and-size). The iOS simulator job covers the optional client only.
 
 ## Release checks
+
+In 0.7.1 the Android 0.9.11 picker offered native defaults and three SSS models. Selecting Terra produced an Explore call with the explicit model, a matching child record and a [completed card](docs/mobile-summary.png). The card includes the current plan and the whole conversation roster. Earlier checks in the same parent ran in separate child sessions without overlapping. One report retried after a bad outcome. The MCP schema now enumerates allowed values. The follow-up passed on the first report. Header settings are scoped by session and reset on a new prompt. The UI preserves manual collapse during polling. Desktop uses the native session model fields and was checked with a host fixture in this patch.
 
 Update this table and the human handoff when changing behavior. Run `python -m unittest -v` and `node --test test_gui.cjs`. The documentation test checks release versions, matrix coverage and referenced evidence. Stage the intended files and run `python measure.py PATH_TO_SAMPLE` before publishing. CI caps tracked text at 4,621 lines. Build with `python install.py --build dist/install.py`. Publish only reviewed assets with checksums. Never ship upstream mobile binaries, configuration backups or pairing links.

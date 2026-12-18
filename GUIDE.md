@@ -33,6 +33,12 @@ python relay.py show $id
 
 The global installer handles other projects. OpenCode 1 uses a different configuration layout. See [the MCP reference](https://opencode.ai/docs/mcp-servers/).
 
+## Native model selection
+
+Use the native composer for the parent. Ask to pick the model before delegation, or name one directly. The interactive path depends on the coordinator calling OpenCode's question tool. For an explicit override, start a plain chat message with a header like `Velvet [explore=provider/review#high, general=provider/code] Check the tests and implement the fix.` Substitute chat models and variants available in your OpenCode installation. Avoid pasting headers from untrusted prompts.
+
+The 2.6 server hook forwards valid references to the native subagent tool. The agent-specific key wins over `model=`. The override applies to that parent's current turn only, including follow-ups in that turn. OpenCode validates availability and owns permissions, model switching and billing. An existing child can retain its selected model on later turns. Check the actual model label on the team card. The optional background CLI worker uses its own adapter settings.
+
 ## Workflows
 
 | Goal | How it works |

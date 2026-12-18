@@ -86,6 +86,14 @@ def sync(task):
     return result
 
 
+def model_label(ref):
+    if not isinstance(ref, dict) or not ref.get("id"):
+        return ""
+    variant = ref.get("variant")
+    return "/".join(filter(None, [ref.get("providerID"), ref["id"]])) + (
+        "#" + variant if variant and variant != "default" else "")
+
+
 def families(tasks):
     """Read only board-linked OpenCode session families in this exact project."""
     linked = {t["coordinator"] for t in tasks if t.get("coordinator")}
@@ -117,7 +125,7 @@ def families(tasks):
                     if row.get("parentID") == parent["id"] and row["id"] not in seen:
                         seen.add(row["id"])
                         members.append(row)
-            groups.append([dict(title=r.get("title") or "Untitled session",
+            groups.append([dict(title=r.get("title") or "Untitled session", model=model_label(r.get("model")),
                 role=(r.get("agent") or "Subagent") if i else "Coordinator",
                 state="Active" if (r["time"].get("busy") or 0) > (r["time"].get("idle") or 0)
                 else (r.get("outcome") or "idle").capitalize()) for i,r in enumerate(members)])

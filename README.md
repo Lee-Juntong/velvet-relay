@@ -30,6 +30,12 @@ The Velvet task history keeps role instructions, evidence, review findings and h
 
 [![OpenCode coordinates two Velvet roles, launches built-in subagents, and records the results in the same project session](docs/opencode-session.png)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4)
 
+## Choose the model
+
+Pick the coordinator in OpenCode's normal model menu. To choose a reviewer, ask **“Use Velvet to review my changes. Let me choose the Explore model first.”** The coordinator can use OpenCode's native question picker to offer available models. With no selection, new children use their configured agent model or inherit the parent. Review the provider before sending sensitive code.
+
+For an exact choice, start a normal message with `Velvet [explore=sss/gpt-6.1-terra] Review the checkout flow`. Replace the example with an available chat model from `opencode models`. On OpenCode 2.6, `model=` targets all child calls in this turn. Use `explore=` and `general=` for separate choices. The [guide](GUIDE.md#native-model-selection) covers variants and follow-ups.
+
 ## See your agents in OpenCode Desktop
 
 **Velvet Team** uses OpenCode Desktop 2.6's native panel, tabs and session events. Open it with **Ctrl+Alt+Y**, **Toggle Velvet team** or `/velvet-team`. It opens automatically for active child sessions on desktop. In a narrow window, select **Team** beside **Session**. Choose any card to inspect the original conversation. Children stay grouped under their coordinator, including when viewing a child. Unrelated conversations are excluded.
@@ -69,7 +75,9 @@ Use **`velvet mobile enable "path/to/project"`** to select a different folder, o
 
 Ask **“Use Velvet to review the checkout and refund flows in parallel. Tell me what needs my decision.”** In the official Android app, scroll to the plan tool call. **Chat summary** shows task names, progress, findings and blockers. **Your agent team** follows the coordinator and native child sessions. The visible card refreshes every three seconds during work. No separate Velvet APK, recurring command or operator link is required.
 
-<img src="docs/mobile-live.png" width="320" alt="Official OpenCode Android client showing two Velvet tasks in progress"> <img src="docs/mobile-summary.png" width="320" alt="Official OpenCode Android conversation with a Chinese summary and team">
+<img src="docs/mobile-summary.png" width="330" alt="Official OpenCode Android conversation showing the selected model, verified result and native team">
+
+Tap the team heading to fold the roster and keep the findings visible. The colored segments follow task states. Labels and symbols distinguish active, blocked and accepted work. Each member shows the model reported by OpenCode when available.
 
 The card belongs to that plan and can scroll out of view. A child finishing does not guarantee task acceptance. Tested on the official Android client in an API 35 emulator. Physical phones and official iOS remain unverified. Clients without MCP Apps still get the normal chat reply. The optional [standalone board](GUIDE.md#phones-and-remote-work) supports manual approvals and remote nodes.
 

@@ -124,6 +124,32 @@ function host26() {
     status:'completed',input,result:{content:[{type:'text',text:JSON.stringify(data)}]}})
   return {callbacks,queued,ctx,id,key,tool,opens}
 }
+test('User model choices use native subagent options for this turn only',async()=>{
+  const {ctx,callbacks:h,id}=host26()
+  await (await import('./opencode-plugin/index.js')).default.setup(ctx)
+  function select(text){ h.prompt({sessionID:id,prompt:{text}}) }
+  function call(agent,sessionID=id,tool='subagent'){
+    const e={sessionID,tool,input:{agent,sessionID:'child'}}
+    h['execute.before'](e)
+    assert.equal(e.input.sessionID,'child')
+    return e.input.model
+  }
+  select('Velvet [model=local/default, explore=other/review#high] check this')
+  assert.equal(call('general'),'local/default')
+  assert.equal(call('explore'),'other/review#high')
+  assert.equal(call('explore','another'),undefined)
+  assert.equal(call('explore',id,'read'),undefined)
+  select('Velvet [general=local/code] fix this')
+  assert.equal(call('explore'),undefined)
+  assert.equal(call('general'),'local/code')
+  select('Use Velvet and let me choose')
+  assert.equal(call('explore'),undefined)
+  const messages=[]
+  h['experimental.step']({sessionID:id,first:true,messages})
+  assert.match(messages[0].text,/models.*question.*subagent.model/)
+  select('Other request mentioning Velvet [model=example/unsafe]')
+  assert.equal(call('explore'),undefined)
+})
 test('2.6 only wakes a parent with reported ready work, with a finite retry budget', async () => {
   const {ctx,callbacks:h,queued,id,key,tool} = host26()
   await (await import('./opencode-plugin/index.js')).default.setup(ctx)
@@ -223,18 +249,22 @@ test('Mobile card handles delayed reads, visibility, stale responses and final r
   emit(start('b'))
   fire(0)
   const read=messages.at(-1)
-  const data={zh:true,summary:'已完成 1/1 项',members:[],tasks:[{title:'核对金额',state:'Done',result:'金额一致'}]}
+  const data={zh:true,summary:'已完成 1/1 项',members:[{role:'explore',title:'核对',state:'Active',model:'local/test'}],tasks:[{title:'核对金额',state:'Done',result:'金额一致'}]}
   const answer=(id,finished)=>emit({id,result:{contents:[{text:JSON.stringify({...data,finished})}]}})
   answer(old,true)
   assert.equal(nodes['#summary'],undefined)
   answer(read.id,false)
   assert.equal(nodes['#summary'].textContent,data.summary)
   assert.match(JSON.stringify(nodes['#members']),/金额一致/)
+  assert.match(JSON.stringify(nodes['#agents']),/local\/test/)
+  assert.equal(nodes['#team'].open,true)
+  nodes['#team'].open=false
   observe([{isIntersecting:false}])
   assert.equal(timers.size,0)
   observe([{isIntersecting:true}])
   fire(0)
   answer(messages.at(-1).id,true)
+  assert.equal(nodes['#team'].open,false)
   listeners.visibilitychange()
   assert.equal(timers.size,0)
 })

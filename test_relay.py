@@ -118,6 +118,8 @@ class TestRelay(unittest.TestCase):
         self.assertIn("tools", init["capabilities"])
         definitions = {t["name"]: t for t in tools["tools"]}
         self.assertIn("decide", definitions)
+        self.assertEqual(definitions["report"]["inputSchema"]["properties"]["outcome"]["enum"],
+                         ["pass", "block", "revise", "next"])
         self.assertIn("approve", definitions["decide"]["inputSchema"]["properties"]["action"]["enum"])
         key, = json.loads(task["content"][0]["text"])
         self.assertEqual(db.inspect_task(key)["status"], "pending")
@@ -165,6 +167,7 @@ class TestRelay(unittest.TestCase):
             return dict(id=name,title=name,parentID=parent,location=dict(directory=str(path)),time=time)
         rows=[item("other"),item("root"),item("unrelated","other"),item("child","root",busy=4,idle=3),
               item("archived","root",archived=4),item("private","root",Path.cwd().parent)]
+        rows[3]["model"] = dict(providerID="local",id="test",variant="high",credentials="private")
         with patch("node.shutil.which",return_value="opencode"), patch("node.subprocess.run") as run:
             self.assertEqual(node.families([]),[])
             run.assert_not_called()
@@ -172,6 +175,8 @@ class TestRelay(unittest.TestCase):
             team, = node.families([dict(coordinator="root")])
             self.assertEqual([r["title"] for r in team],["root","child"])
             self.assertEqual(team[1]["state"],"Active")
+            self.assertEqual(team[1]["model"],"local/test#high")
+            self.assertNotIn("private", str(team))
             self.assertNotIn("id",team[0])
             run.side_effect = subprocess.TimeoutExpired("opencode",5)
             self.assertIsNone(node.families([dict(coordinator="root")]))

@@ -42,7 +42,7 @@ module.exports = plugin.defineWindow(ctx => {
       if (!current) return ui.text('Waiting for OpenCode…')
       const rows = members(current)
       const version = JSON.stringify([current.serverId, current.id, props.placement,
-        rows.map(s => [s.id,s.status,s.busy,s.title,s.agent])])
+        rows.map(s => [s.id,s.status,s.busy,s.title,s.agent,s.providerId,s.modelId,s.variant])])
       return view.Memo('team',version,() => {
         const running = rows.filter(s => state(s)[0] === 'Running').length
         const waiting = rows.filter(s => priority(s) === 0).length
@@ -60,6 +60,8 @@ module.exports = plugin.defineWindow(ctx => {
               onPress:() => tabs.Open({sessionId:s.id,server:s.serverId,focus:true})},[
               ui.text(name,{weight:'medium',color:'text-weak',size:12}),
               ui.text(title,{size:15,weight:'semibold',wrap:true}),
+              ...(s.modelId ? [ui.text([s.providerId,s.modelId].filter(Boolean).join('/')+
+                (s.variant && s.variant!=='default'?' · '+s.variant:''),{size:12,color:'text-weak',wrap:true})] : []),
               ui.text(status+(here?'  ·  Viewing':''),{size:12,color})])
           }),
           ui.text(rows.length===1?'Independent subagents appear here as they start.':

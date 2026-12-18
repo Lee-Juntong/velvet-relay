@@ -82,6 +82,8 @@ def tool_schema(fn):
     params = inspect.signature(fn).parameters
     types = {str: "string", list: "array", dict: "object"}
     props = {name: dict(type=types[p.annotation]) for name, p in params.items()}
+    if fn == db.report:
+        props["outcome"]["enum"] = ["pass", "block", "revise", "next"]
     if fn == db.plan:
         props["tasks"]["items"] = dict(type="object", required=["goal"], properties={
             "goal": dict(type="string"), "team": dict(type="string", description="Named workflow, e.g. software. Omit for a single role."),
@@ -100,7 +102,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.7.0"), capabilities=dict(tools={}, resources={}))
+        serverInfo=dict(name="velvet-relay", version="0.7.1"), capabilities=dict(tools={}, resources={}))
     if method == "ping":
         return {}
     if method == "resources/list":
