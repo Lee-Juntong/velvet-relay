@@ -7,6 +7,8 @@ import secrets
 import urllib.request
 import webbrowser
 import threading
+import shutil
+import subprocess
 
 import board as db
 from teams import require
@@ -84,6 +86,46 @@ def sync(task):
     return result
 
 
+def families(tasks):
+    """Read only board-linked OpenCode session families in this exact project."""
+    linked = {t["coordinator"] for t in tasks if t.get("coordinator")}
+    cli = shutil.which("opencode")
+    if not linked:
+        return []
+    if not cli:
+        return None
+    # A Windows batch shim invokes cmd.exe. Do not interpolate a workspace name into it.
+    if os.name == "nt" and cli.lower().endswith((".cmd", ".bat")):
+        desktop = Path(os.environ.get("LOCALAPPDATA", ""))/"Programs/ai.opencode.desktop/opencode-cli.exe"
+        if desktop.is_file():
+            cli = str(desktop)
+        elif any(c in str(Path.cwd()) for c in '&|<>^%!()'):
+            return None
+    try:
+        proc = subprocess.run([cli, "api", "session.list", "--param", "directory=" + str(Path.cwd()),
+                               "--param", "archived=false", "--param", "limit=100"],
+                              capture_output=True, timeout=5, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        rows = [r for r in json.loads(proc.stdout)["data"]
+                if Path(r["location"]["directory"]) == Path.cwd() and not r["time"].get("archived")]
+        groups = []
+        for root in rows:
+            if root.get("parentID") or root["id"] not in linked:
+                continue
+            members, seen = [root], {root["id"]}
+            for parent in members:
+                for row in rows:
+                    if row.get("parentID") == parent["id"] and row["id"] not in seen:
+                        seen.add(row["id"])
+                        members.append(row)
+            groups.append([dict(title=r.get("title") or "Untitled session",
+                role=(r.get("agent") or "Subagent") if i else "Coordinator",
+                state="Active" if (r["time"].get("busy") or 0) > (r["time"].get("idle") or 0)
+                else (r.get("outcome") or "idle").capitalize()) for i,r in enumerate(members)])
+        return groups
+    except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
 def dashboard(data):
     action = data.get("action")
     if action == "new":
@@ -96,7 +138,8 @@ def dashboard(data):
         return db.inspect_task(data["id"])
     if action == "list":
         pkg = db.catalog()
-        return dict(db.inspect_task(), teams=list(pkg["teams"]), roles=list(pkg["agents"]),
+        data = db.inspect_task()
+        return dict(data, families=families(data["tasks"]), teams=list(pkg["teams"]), roles=list(pkg["agents"]),
                     peers=list(settings().get("peers", {})), project=Path.cwd().name)
     return db.decide(data["id"], action, data.get("note", ""))
 

@@ -13,10 +13,11 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.5.0"
+VERSION = "0.6.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
          "phone.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
-         "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs").split()
+         "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs "
+         "opencode-plugin/plugin.toml opencode-plugin/init.js").split()
 
 PAYLOAD = DIGEST = None
 
@@ -143,6 +144,13 @@ def install(data, home, remove=False):
         for target, key in targets.items():
             if key.startswith("opencode-plugin/"):
                 atomic(target,(location/key).read_bytes())
+        try:
+            version = subprocess.run([exe,"--version"],capture_output=True,text=True,timeout=15).stdout
+        except (OSError, subprocess.TimeoutExpired):
+            version = ""
+        if re.search(r"2\.5\.1\b",version):
+            manifest = plugin/"package.json"
+            atomic(manifest,manifest.read_bytes().replace(b"./plugin.toml",b"./gui-experimental.cjs"))
         info = {key:hashlib.sha256(target.read_bytes()).hexdigest() for target,key in targets.items()}
         atomic(state,json.dumps(dict(info,command=server["command"])).encode())
         atomic(root/"uninstall.py",(location/"install.py").read_bytes())
@@ -157,7 +165,7 @@ def install(data, home, remove=False):
         return
     print(f"Installed Velvet Relay {VERSION} for all OpenCode projects.")
     print("Restart OpenCode and type /velvet followed by a goal.")
-    print("OpenCode Desktop 2.5.1 also gets a Velvet Team side panel (Ctrl+Alt+Y).")
+    print("OpenCode Desktop 2.6 and 2.5.1 also get a Velvet Team side panel (Ctrl+Alt+Y).")
     print("Open the board from your project with", "velvet" if shutil.which("velvet") else str(launcher))
 
 

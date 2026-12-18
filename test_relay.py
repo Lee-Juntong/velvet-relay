@@ -132,8 +132,49 @@ class TestRelay(unittest.TestCase):
         job = call("claim", task=key)
         self.assertEqual(job["role"], "writer")
         self.assertIn("Goal: Add a useful note", job["prompt"])
-        self.assertEqual(call("report", task=key, lease=job["lease"], text="Created and checked note.md", outcome="pass"), "done")
+        self.assertEqual(call("report", task=key, lease=job["lease"], text="Created and checked note.md", outcome="pass")["status"], "done")
         self.assertEqual(db.inspect_task(key)["history"][-1]["text"], "Created and checked note.md")
+
+    def test_role_and_team_are_distinct(self):
+        for spec in (dict(role="writer", team="article", goal="Draft a greeting"),
+                     dict(team="article", goal="Create greet.cjs using module.exports"),
+                     dict(team="article", goal="实现新的 greet.cjs 文件")):
+            with self.assertRaises(ValueError):
+                db.plan([dict(goal="Rollback this plan"), spec])
+        self.assertFalse(db.inspect_task()["tasks"])
+        a,b = db.plan([dict(goal="Write a greeting", role="writer"),
+                       dict(goal="Write a tutorial about add.py", team="article")])
+        self.assertEqual(db.inspect_task(a)["steps"], ["writer"])
+        self.assertEqual(len(db.inspect_task(b)["steps"]), 4)
+
+    def test_intermediate_report_names_next_role(self):
+        key = self.ready("research")
+        for role in ("researcher","supervisor",None):
+            lease = db.claim(key)["lease"]
+            reply = relay.rpc(dict(method="tools/call",params=dict(name="report",arguments=dict(
+                task=key,lease=lease,text="Inspected the evidence",outcome="pass"))))
+            result = json.loads(reply["content"][0]["text"])
+            self.assertEqual(result["goal"], "build")
+            self.assertEqual(result["complete"], role is None)
+            self.assertEqual(result.get("next_role"),role)
+            self.assertEqual(result["status"],"ready" if role else "done")
+            self.assertNotIn(lease, str(result))
+
+    def test_mobile_session_scope(self):
+        def item(name, parent=None, path=Path.cwd(), **time):
+            return dict(id=name,title=name,parentID=parent,location=dict(directory=str(path)),time=time)
+        rows=[item("other"),item("root"),item("unrelated","other"),item("child","root",busy=4,idle=3),
+              item("archived","root",archived=4),item("private","root",Path.cwd().parent)]
+        with patch("node.shutil.which",return_value="opencode"), patch("node.subprocess.run") as run:
+            self.assertEqual(node.families([]),[])
+            run.assert_not_called()
+            run.return_value.stdout=json.dumps(dict(data=rows))
+            team, = node.families([dict(coordinator="root")])
+            self.assertEqual([r["title"] for r in team],["root","child"])
+            self.assertEqual(team[1]["state"],"Active")
+            self.assertNotIn("id",team[0])
+            run.side_effect = subprocess.TimeoutExpired("opencode",5)
+            self.assertIsNone(node.families([dict(coordinator="root")]))
 
     def test_phone_and_peer(self):
         with node.server("127.0.0.1", 0) as http:

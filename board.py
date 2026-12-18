@@ -2,6 +2,7 @@
 import json
 import os
 import secrets
+import re
 import sqlite3
 import time
 from contextlib import contextmanager, closing
@@ -53,8 +54,25 @@ def new(b, goal, team="software", small=False, needs=(), context=""):
     return task
 
 
+def selection(spec, package):
+    """Resolve explicit roles before choosing a default for a concrete source edit."""
+    team, role = spec.get("team"), spec.get("role")
+    if role is not None:
+        require(isinstance(role, str) and role in package["agents"] and team in (None, role), "Use the named role alone, without a team")
+        require(role not in package["teams"], "Ambiguous agent and team name")
+        team = role
+    goal = spec["goal"]
+    require(isinstance(goal, str) and goal.strip(), "Supply a goal")
+    source = re.search(r"\.(?:[cm]?[jt]sx?|py|rs|go|swift|java|cpp|cs|rb|php|vue|kt)\b", goal, re.I)
+    edit = re.search(r"\b(create|write|implement|edit|fix|modify|add|update)\b|实现|创建|编写|修改|修复|新增", goal, re.I)
+    prose = re.search(r"\b(article|tutorial|blog|documentation|guide|draft)\b|文章|教程|文档|草稿", goal, re.I)
+    if source and edit and not prose and team == "article" and package["teams"].get(team) == DEFAULT["teams"]["article"]:
+        raise ValueError("Source edits require engineer for one step or software for a full workflow. Retry the plan.")
+    return team if team is not None else "software"
+
+
 def plan(tasks: list):
-    """Propose tasks for human approval. Items have goal, team (or agent), optional small and after (earlier zero-based indexes)."""
+    """Propose tasks for human approval. Use role for a single named agent (engineer for a small source edit), team for a full workflow. Use a natural-language goal. Keep IDs internal."""
     with board() as b:
         ids = []
         require(tasks, "Empty plan")
@@ -63,7 +81,9 @@ def plan(tasks: list):
             require(all(type(i) is int and 0 <= i < len(ids) for i in after), "Invalid predecessor")
             small = spec.get("small", False)
             require(type(small) is bool, "small must be a boolean")
-            t = new(b, spec["goal"], spec.get("team", "software"), small and not spec.get("high_risk"), [ids[i] for i in after])
+            t = new(b, spec["goal"], selection(spec, b["package"]), small and not spec.get("high_risk"), [ids[i] for i in after])
+            if re.fullmatch(r"ses_[a-zA-Z0-9_-]+", spec.get("coordinator", "")):
+                t["coordinator"] = spec["coordinator"]
             ids.append(t["id"])
         return ids
 
@@ -179,7 +199,7 @@ def claim(task: str):
 
 
 def report(task: str, lease: str, text: str, outcome: str, revise: str = "", target: str = ""):
-    """Report pass, block, revise (set revise to earlier role) or next (set target to a permitted destination)."""
+    """Report pass, block, revise or next. When ready, immediately claim the next role. Only done completes the task. Summarize by goal, never by ID."""
     with board() as b:
         t = b["tasks"][task]
         require(t["status"] == "running" and t["lease"] == lease, "Expired lease")

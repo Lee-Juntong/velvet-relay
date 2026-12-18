@@ -73,6 +73,8 @@ class Installation(unittest.TestCase):
             plugin = config.parent/"plugins/velvet-team"
             self.assertEqual(json.loads((plugin/"package.json").read_text())["name"],"velvet-team")
             self.assertTrue((plugin/"gui-experimental.cjs").exists())
+            self.assertEqual(json.loads((plugin/"package.json").read_text())["exports"]["./gui-experimental"],"./plugin.toml")
+            self.assertTrue((plugin/"init.js").exists() and (plugin/"plugin.toml").exists())
             gui = plugin/"gui-experimental.cjs"
             saved = gui.read_bytes()
             gui.write_bytes(saved+b"\n// local customization\n")
@@ -87,3 +89,4 @@ class Installation(unittest.TestCase):
             self.assertEqual(list(json.loads(config.read_text())["mcp"]["servers"]),["other"])
             self.assertFalse((config.parent/"commands/velvet.md").exists())
             self.assertFalse((plugin/"gui-experimental.cjs").exists())
+            self.assertFalse((plugin/"init.js").exists() or (plugin/"plugin.toml").exists())

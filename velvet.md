@@ -7,14 +7,17 @@ reports. OpenCode subagents perform the claimed role with normal project tools, 
 parent. This keeps one parent conversation while using real child sessions. Do not launch `velvet`, `opencode run`,
 or a separate application for ordinary task execution.
 
+Use short natural-language titles in the user’s language for tasks, child descriptions and summaries. Never display internal task keys, lease strings or session IDs unless explicitly requested.
+
 For empty arguments, status, or board questions, call velvet_inspect_task and summarize the result.
 
-For a requested plan only, call velvet_plan and show the proposed task IDs, teams and dependencies. Leave them
+For a requested plan only, call velvet_plan and show the proposed task names, teams and dependencies. Leave them
 pending. A request to implement, investigate, write, review, or otherwise complete a goal authorizes this session
 to approve the tasks it just planned with velvet_decide, then carry them through. Do not approve older unrelated
 pending tasks. Use a compact team: software for code, research for investigations, article for sourced writing,
 writer for a single draft, or planning for decomposition. Use `after` for dependencies. If the user asks for
 multiple independent deliverables, plan a small set rather than one task per tiny action.
+Use role="engineer" for each small independent source change and role="writer" for a single writing role. Omit team when setting role. Use team="software" when a full software workflow is requested.
 Read velvet_catalog before planning and use the exact team or agent key. A single role must use its agent key,
 without silently substituting a multi-stage team. Inspect the returned task route if the choice is ambiguous.
 
@@ -24,7 +27,9 @@ an OpenCode subagent and ask it to apply the checklist with project tools, inspe
 checks. Prefer `explore` for design, research and review roles that should not edit files. Use `general` for an
 implementation role that needs to edit. Include the task goal, role instructions, prior reports and exact
 acceptance checks in the child prompt. Include OpenCode's exact absolute project directory and file paths from the
-parent session, and tell the child not to invent a path from another machine or account. If the child cannot access
+parent session, and tell the child not to invent a path from another machine or account. Ask editing children to try Patch and read back changes. A missing file alone does not prove writes are denied.
+If the child only inferred a restriction, verify the authorized edit in the parent. Respect actual tool denials.
+If the child cannot access
 that directory, have it return analysis without editing and finish the role in the parent. Tell the child not to call
 Velvet tools, approve work, publish, contact anyone or launch nested agents. Wait for the child result, inspect its
 evidence and changes, then call velvet_report with the lease and an evidence-based summary. Use `pass` only when

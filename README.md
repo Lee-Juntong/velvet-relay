@@ -24,7 +24,7 @@ This runs the [installer](install.py) from the latest release under your user ac
 
 ## Your first task
 
-Restart OpenCode. In your project session, ask for work directly, for example **"Use Velvet to add a compact welcome section to the README and run the relevant checks."** OpenCode plans the team, records approval for the task you just requested, and runs every role in that same session using its normal file and terminal tools. Ask **"Use Velvet to plan a migration, but don't run it yet"** to leave the proposal pending for review.
+Restart OpenCode and enable **Velvet Team** when Desktop asks. In your project session, ask for work directly, for example **"Use Velvet to add a compact welcome section to the README and run the relevant checks."** OpenCode plans the team, records approval for the task you just requested, and coordinates each role in that conversation using its normal file and terminal tools. Ask **"Use Velvet to plan a migration, but don't run it yet"** to leave the proposal pending for review.
 
 The Velvet task history keeps role instructions, evidence, review findings and handoffs. The parent session stays in your OpenCode conversation and can run up to three independent roles concurrently in native OpenCode child sessions. Tasks with dependencies wait their turn. No separate worker or dashboard is needed for ordinary work. Use `/velvet status` to inspect the board. Start `velvet` only when you want the optional visual task board, mobile approvals, or remote-node features.
 
@@ -32,20 +32,20 @@ The Velvet task history keeps role instructions, evidence, review findings and h
 
 ## See your agents in OpenCode Desktop
 
-**Velvet Team** is an integrated side panel for **OpenCode Desktop 2.5.1**. It opens when native subagents start. Use the command palette's **Toggle Velvet team** entry, `/velvet-team`, or Ctrl+Alt+Y to toggle it. The panel lists the coordinator and native descendants, updates their execution and permission states, and opens their original OpenCode sessions when clicked. **Refresh team** reloads cached session metadata.
+**Velvet Team** uses OpenCode Desktop 2.6's native panel, tabs and session events. Open it with **Ctrl+Alt+Y**, **Toggle Velvet team** or `/velvet-team`. It opens automatically for active child sessions on desktop. In a narrow window, select **Team** beside **Session**. Choose any card to inspect the original conversation. Children stay grouped under their coordinator, including when viewing a child. Unrelated conversations are excluded.
 
-The design borrows AutoByteus's visible team organization. OpenCode supplies execution, authenticated session data, permissions, navigation and the reactive UI runtime. The panel starts no additional server and sends no data to another service. It scopes the list to the current session family.
+Try **“Use Velvet to check negative numbers and Chinese greetings in parallel. Report each check by name.”** The plugin asks for natural-language titles and keeps internal identifiers in tool calls. A named agent like `writer` handles one step. A team like `research` runs a multi-step workflow. Intermediate reports identify the next role. On 2.6 a bounded idle reminder helps the parent continue unfinished steps. Use `/velvet status` for acceptance. **Idle** describes a native session and **done** confirms a Velvet workflow.
 
-**Finished** describes a native session's outcome. Velvet tasks have separate approvals and acceptance results, available through `/velvet status`. A child can finish with a finding that pauses its Velvet task.
+Tested on Windows with **OpenCode Desktop 2.6.3** and SSS GPT-6.1 Terra. The installer retains the previous Desktop 2.5.1 panel when it detects that CLI version. Rerun installation after upgrading. If only the server plugin appears, finish active work and run `opencode service restart` to clear the old GUI loader cache.
 
-The GUI plugin interface is experimental and changed after 2.5.1. This release's panel is tested only with 2.5.1 and does not claim compatibility with 2.6+. The MCP server and `/velvet` command remain the integration for other OpenCode clients.
-
-The demo uses real Display 1 captures of OpenCode Desktop with SSS GPT-6.1 Terra. It shows two native Explore agents reviewing source in one session, followed by a separate code task where two native General agents create independent modules. The parent reads the files, passes Node assertions and records Velvet reports. A follow-up was needed to finish the remaining workflow stages after the model first stopped at `ready`. Both tasks then reached `done`. Captions identify the sessions and the edit removes waiting and provider retries.
+The 24-second recording shows the actual Desktop session after verification, opening a child, returning to the parent and toggling the team panel. [See the verification notes](GUIDE.md#verification-and-size).
 
 <details>
-<summary>Open the original child session from a team card</summary>
+<summary>Explore a child and the narrow layout</summary>
 
-![The actual OpenCode General child with its Patch and Read calls and the created module](docs/opencode-child.png)
+![OpenCode Explore child checking negative inputs](docs/opencode-child.png)
+
+<img src="docs/opencode-narrow.png" width="350" alt="OpenCode Desktop narrow window with the native Team tab selected">
 
 </details>
 
@@ -53,9 +53,13 @@ The demo uses real Display 1 captures of OpenCode Desktop with SSS GPT-6.1 Terra
 
 **Use [OpenCode Mobile](https://opencode.ai/mobile) for remote coding sessions.** Run `opencode pair --remote` on your computer, review its network prompt and scan the one-time QR in the official app within five minutes. Your computer runs the sessions and must stay online. The [remote connection](https://opencode.ai/docs/cli/web/) exposes your OpenCode server through an encrypted tunnel. Installing Velvet never enables it.
 
+On a paired client that exposes server commands, use **`/velvet-agents`** to request a snapshot in the current conversation. It uses a model turn and may incur provider charges. The server command was verified on Desktop. The official mobile app was not tested on a physical device.
+
+For live updates, the **Velvet phone board** groups agents by parent and refreshes every three seconds while visible. Run `velvet serve` in the same project and open its private operator link over [private HTTPS](GUIDE.md#phones-and-remote-work). New plans created through the 2.6 plugin link the board to the native parent. The Android board was tested against live sessions on an API 35 emulator.
+
 In a paired session, ask OpenCode to use Velvet to complete work on the connected computer. OpenCode's permission prompts still govern file and terminal actions. Velvet records approval for the task the user explicitly asked it to perform. Plan-only requests remain pending.
 
-**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay.apk) is a dedicated board for approvals.** You can also open the board in a phone browser. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
+**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay.apk) is a dedicated board for teams and approvals.** You can also open the board in a phone browser. This debug APK uses a new signing key. An older debug build may require removal, which clears saved pairing data. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
 
 ## What the team does
 

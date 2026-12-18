@@ -28,7 +28,9 @@ def tool_schema(fn):
     props = {name: dict(type=types[p.annotation]) for name, p in params.items()}
     if fn == db.plan:
         props["tasks"]["items"] = dict(type="object", required=["goal"], properties={
-            "goal": dict(type="string"), "team": dict(type="string"), "small": dict(type="boolean"),
+            "goal": dict(type="string"), "team": dict(type="string", description="Named workflow, e.g. software. Omit for a single role."),
+            "role": dict(type="string", description="Exact single agent, e.g. engineer or writer. Never substitute article for writer."),
+            "small": dict(type="boolean"),
             "high_risk": dict(type="boolean"), "after": dict(type="array", items=dict(type="integer", minimum=0))})
     required = [n for n, p in params.items() if p.default is inspect.Parameter.empty]
     return dict(name=fn.__name__, description=fn.__doc__,
@@ -41,7 +43,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.5.0"), capabilities=dict(tools={}))
+        serverInfo=dict(name="velvet-relay", version="0.6.0"), capabilities=dict(tools={}))
     if method == "ping":
         return {}
     if method == "tools/list":
@@ -49,6 +51,11 @@ def rpc(msg):
     if method == "tools/call":
         try:
             result = TOOLS[args["name"]](**args.get("arguments", {}))
+            if args["name"] == "report":
+                t = db.inspect_task(args["arguments"]["task"])
+                result = dict(status=result, goal=t["goal"], complete=result == "done")
+                if result["status"] == "ready" and t["index"] < len(t["steps"]):
+                    result.update(next_role=t["steps"][t["index"]], action="Continue now with velvet_claim on this task. Do not end the turn.")
             return dict(content=[dict(type="text", text=json.dumps(result, ensure_ascii=False))])
         except Exception as error:
             return dict(isError=True, content=[dict(type="text", text=str(error))])

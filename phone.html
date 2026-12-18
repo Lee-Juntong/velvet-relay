@@ -54,11 +54,16 @@ pre{font:inherit;line-height:1.6;background:#f8f6f8;padding:14px;border-radius:8
 @media(max-width:850px){.layout{display:block;margin-top:18px;width:92%}header{padding:13px 4%}header .row{gap:6px}
 header button,header select{font-size:13px;padding:7px}form,section{padding:16px}h2{font-size:24px;margin-bottom:10px}
 form select{width:100%}#goal{min-height:70px}h3{font-size:18px}aside{margin-bottom:22px}}
+#crew section{padding:16px;border-top:4px solid #832e61}
+#crew .member{border-top:1px solid #eee8ed;padding:11px 0 3px;overflow-wrap:anywhere}
+#crew .member div{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:5px}
+#crew h2{font-size:24px}#crew .tag{font-size:12px}
 </style>
 <header><h1><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 7h9l10 21-5 7Z" fill="#ffa7b8"/><path d="M19 7h8l-6 13-4-8Z" fill="#f6d3b4"/><path d="M30 7h8L25 35h-7Z" fill="#e99ec9"/></svg>Velvet Relay</h1>
 <div class="row"><span id="host"></span><select id="nodes" aria-label="Switch node"></select><button id="pair">Pair node</button><button id="forget">Forget</button><button id="refresh">Refresh</button></div></header>
 <p role="alert" id="err"></p>
 <div class="layout"><aside>
+<div id="crew"></div>
 <form id="newtask">
 <h2>New task</h2>
 <label for="goal">Goal</label>
@@ -71,7 +76,9 @@ form select{width:100%}#goal{min-height:70px}h3{font-size:18px}aside{margin-bott
 <script>
 const $=id=>document.getElementById(id), store='velvet.nodes', origin=location.origin
 const demo=location.hostname==='demo.invalid'||location.search==='?demo'
-const sample={teams:['software','article','marketing'],peers:[],proposals:{},tasks:[
+const sample={families:[[{role:'Coordinator',title:'Check the search experience',state:'Active'},
+  {role:'explore',title:'Review the search filter',state:'Succeeded'},
+  {role:'general',title:'Test empty search results',state:'Active'}]],teams:['software','article','marketing'],peers:[],proposals:{},tasks:[
   {team:'software',steps:['designer','engineer','validator','delivery'],index:2,goal:'Verify the new search filter',status:'paused',id:'sample',history:[{role:'engineer',outcome:'pass',text:'Added a filter and three tests.'}]}]}
 let saved=JSON.parse(localStorage.getItem(store)||'{}')
 function remember(url){
@@ -114,7 +121,7 @@ function card(t,proposal=false){
   const top=el(box,'div');top.className='topline'
   const state=t.status==='pending'?'Needs approval':t.status[0].toUpperCase()+t.status.slice(1)
   el(top,'span',state).className='tag '+t.status
-  el(top,'small',(t.destination?'Send to '+t.destination+' · ':'')+t.team+'  /  '+t.id)
+  el(top,'small',(t.destination?'Send to '+t.destination+' · ':'')+t.team)
   el(box,'h3',t.goal)
   if(t.steps?.length){
     const route=el(box,'div');route.className='route'
@@ -139,7 +146,7 @@ function card(t,proposal=false){
     const btn=el(buttons,'button',action==='follow'?'Follow up':action[0].toUpperCase()+action.slice(1))
     if(action==='approve') btn.className='primary'
     btn.onclick=async()=>{
-      const note=prompt(action==='follow'?'Follow-up goal':action+' '+t.id+'? Optional note')
+      const note=prompt(action==='follow'?'Follow-up goal':action+' '+t.goal+'? Optional note')
       if(note!==null){await call(action,{id:t.id,note,goal:note});await refresh()}
     }
   }
@@ -158,6 +165,20 @@ async function refresh(auto=false){
   $('project').textContent=demo?'Demo project':b.project||'Workspace'
   options('team',[...b.teams,...(b.roles||[])]);options('peer',['',...b.peers])
   $('nodes').hidden=demo||$('nodes').options.length<2
+  const crew=$('crew')
+  crew.replaceChildren()
+  el(crew,'h2','Your agent team')
+  if(!b.families?.length)el(crew,'p',b.families===null?'OpenCode is unavailable. Try Refresh.':'Start a Velvet task in OpenCode to see its agents.').className='subtle'
+  for(const group of b.families||[]){
+    const box=el(crew,'section')
+    for(const member of group){
+      const item=el(box,'div'), line=el(item,'div')
+      item.className='member'
+      el(line,'strong',member.role)
+      el(line,'span',member.state).className='tag '+({Active:'running',Succeeded:'done'}[member.state]||'')
+      el(item,'span',member.title)
+    }
+  }
   $('list').replaceChildren()
   for(const [id,p] of Object.entries(b.proposals))card({...p,id,team:'Package change',goal:p.reason},true)
   el($('list'),'h2','Tasks · '+b.tasks.length)

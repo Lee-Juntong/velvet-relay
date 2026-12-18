@@ -5,7 +5,9 @@ struct Ticket: Decodable, Identifiable {
     let id, team, goal, status: String
     let destination: String?
 }
+struct Member: Decodable { let role, title, state: String }
 struct Board: Decodable {
+    var families: [[Member]]? = nil
     let tasks: [Ticket]
     let teams: [String]
 }
@@ -166,7 +168,17 @@ struct RelayView: View {
                 }
                 if !error.isEmpty { Text(error).foregroundStyle(.red) }
                 if !origin.isEmpty {
-                    Section(followup.isEmpty ? "New task" : "Follow up " + followup) {
+                    ForEach(Array((board.families ?? []).enumerated()), id: \.offset) { _, family in
+                        Section("Your agent team") {
+                            ForEach(Array(family.enumerated()), id: \.offset) { _, member in
+                                VStack(alignment: .leading) {
+                                    Text(member.role + " · " + member.state).font(.caption)
+                                    Text(member.title)
+                                }
+                            }
+                        }
+                    }
+                    Section(followup.isEmpty ? "New task" : "Follow up") {
                         if followup.isEmpty {
                             Picker("Team", selection: $team) {
                                 ForEach(board.teams, id: \.self) { Text($0).tag($0) }
