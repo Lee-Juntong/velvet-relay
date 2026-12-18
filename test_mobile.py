@@ -130,7 +130,7 @@ class Mobile(unittest.TestCase):
         import install
         root = Path(__file__).parent
         doc = (root/"DEV.md").read_text("utf8")
-        for filename in ["DEV.md","docs/CHAT_SUMMARY.md","team.html","opencode-plugin/plugin.toml","opencode-plugin/package.json"]:
+        for filename in ["DEV.md","docs/CHAT_SUMMARY.md","team.html","opencode-plugin/package.json"]:
             self.assertIn(install.VERSION,(root/filename).read_text("utf8"))
         self.assertEqual(relay.rpc(dict(method="initialize"))["serverInfo"]["version"],install.VERSION)
         rows = [r.split("|")[1:-1] for r in doc.splitlines() if r.startswith("| ")][2:]

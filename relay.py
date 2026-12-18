@@ -18,7 +18,7 @@ from teams import require
 
 
 TOOLS = {fn.__name__: fn for fn in (db.plan, db.catalog, db.inspect_task, db.handoff,
-                                    db.claim, db.reserve_batch, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
+                                    db.claim, db.check_lease, db.reserve_batch, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
 
 
 VIEW = "ui://velvet/team.html"
@@ -83,6 +83,7 @@ def tool_schema(fn):
     types = {str: "string", list: "array", dict: "object"}
     props = {name: dict(type=types[p.annotation]) for name, p in params.items()}
     if fn == db.report:
+        props["lease"]["description"] = "In the OpenCode Velvet plugin use current. Outside it supply the original lease."
         props["outcome"]["enum"] = ["pass", "block", "revise", "next"]
     if fn == db.plan:
         props["tasks"]["items"] = dict(type="object", required=["goal"], properties={
@@ -102,7 +103,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.9.0"), capabilities=dict(tools={}, resources={}))
+        serverInfo=dict(name="velvet-relay", version="0.10.0"), capabilities=dict(tools={}, resources={}))
     if method == "ping":
         return {}
     if method == "resources/list":

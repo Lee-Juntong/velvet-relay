@@ -124,5 +124,5 @@ addEventListener('message',e=>{
 })
 document.addEventListener('visibilitychange',()=>schedule(0))
 new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule(0)}).observe($('main'))
-send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'velvet-team',version:'0.9.0'},appCapabilities:{}},1)
+send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'velvet-team',version:'0.10.0'},appCapabilities:{}},1)
 </script>

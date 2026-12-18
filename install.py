@@ -13,16 +13,18 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.9.0"
+VERSION = "0.10.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
          "project.py phone.html team.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
          "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs "
-         "opencode-plugin/plugin.toml opencode-plugin/init.js").split()
+         "opencode-plugin/gui/plugin.toml opencode-plugin/gui/init.js").split()
 
 PAYLOAD = DIGEST = None
 
 
 def atomic(path, data, mode=0o600):
+    if path.is_file() and path.read_bytes() == data:
+        return
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
         stream.write(data)
@@ -126,8 +128,17 @@ def install(data, home, remove=False):
     prior = json.loads(state.read_text()) if state.exists() else {}
     plugin = config/"plugins/velvet-team"
     targets = {launcher: launcher.name, command: command.name}
-    targets.update({plugin/Path(name).name: name for name in FILES if name.startswith("opencode-plugin/")})
-    for target, key in targets.items():
+    moved = {}
+    for name in FILES:
+        if not name.startswith("opencode-plugin/"):
+            continue
+        target = plugin/Path(name).name
+        if target.name in ("plugin.toml", "init.js"):
+            if target.exists():
+                moved[target] = 'opencode-plugin/'+target.name
+            target = plugin/"gui"/target.name
+        targets[target] = name
+    for target, key in (targets | moved).items():
         if target.exists() and hashlib.sha256(target.read_bytes()).hexdigest() != prior.get(key):
             raise ValueError(f"Refusing to overwrite an unrelated or modified file at {target}")
     location = root/VERSION
@@ -151,7 +162,7 @@ def install(data, home, remove=False):
                    "#!/bin/sh\nexec "+shlex.join(args)+' "$@"\n')
         atomic(launcher, wrapper.encode(), 0o700)
         atomic(command,(location/"velvet.md").read_bytes())
-        for target, key in targets.items():
+        for target, key in sorted(targets.items(), key=lambda pair: pair[0].name=="package.json"):
             if key.startswith("opencode-plugin/"):
                 atomic(target,(location/key).read_bytes())
         try:
@@ -168,6 +179,8 @@ def install(data, home, remove=False):
         if path.exists() and path.read_bytes() != before:
             raise ValueError("OpenCode settings changed during setup. Run the installer again.")
         atomic(path,updated.encode("utf-8-sig" if before.startswith(b"\xef\xbb\xbf") else "utf8"))
+    for old in moved:
+        old.unlink()
     if remove:
         for target in (*targets,state):
             target.unlink(missing_ok=True)

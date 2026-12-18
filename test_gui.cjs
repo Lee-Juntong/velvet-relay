@@ -193,7 +193,7 @@ test('2.6 Team tab tracks only native relatives on the same server and opens a c
     Tabs:{Open:s=>{tab=s}},Layout:{Narrow:()=>false,RegionOpen:()=>true,OpenPanel:()=>opened++}}
   const host={module:{},require:n=>n==='@opencode/plugin'?{defineWindow:f=>f}:
     {col:(props,kids)=>({props,kids}),text:text=>text}}
-  vm.runInNewContext(fs.readFileSync('opencode-plugin/init.js','utf8'),host)
+  vm.runInNewContext(fs.readFileSync('opencode-plugin/gui/init.js','utf8'),host)
   host.module.exports({GetService:n=>services[n],AddCommand:c=>{command=c},AddPanel:p=>{panel=p}})
   changed()
   assert.equal(opened,1)
@@ -402,4 +402,49 @@ test('A copied lease from the wrong task cannot be reported',async()=>{
   assert.throws(()=>h['execute.before'](e),/Retry only this report/)
   e.input.lease='private'
   assert.doesNotThrow(()=>h['execute.before'](e))
+})
+test('Development requires a current claim, native edit, actual suite and independent review',async()=>{
+  const {ctx,id,callbacks:h,key,tool}=host26(), signal=new AbortController().signal
+  ctx.location={directory:'.'}
+  let current=false, edits=0, outcome='failed', deny=false
+  const patchText='*** Begin Patch\n*** Add File: test.js\n+ok\n*** End Patch'
+  ctx.tool.list=async()=>[
+    {id:'subagent',execute:async(_,c)=>{
+      await c.progress({sessionID:'design'})
+      await h.velvet_propose_patch({patchText},{sessionID:'design'})
+      return {}
+    }},
+    {id:'velvet_check_lease',execute:async()=>({output:current})},
+    {id:'patch',execute:async()=>{if(deny) throw Error('permission denied'); edits++; return {output:{},content:'ok'}}}
+  ]
+  ctx.session.get=async()=>({parentID:id,time:{busy:1,idle:2},outcome})
+  await (await import('./opencode-plugin/index.js')).default.setup(ctx)
+  h.prompt({sessionID:id,prompt:{text:'Velvet fix'}})
+  h.context({sessionID:id,tools:{patch:{},subagent:{}}})
+  const claim=role=>tool('claim',{lease:'secret',role,team:'development',prompt:'Fix'})
+  const apply=()=>h.velvet_implement({constraints:'Fix'},{sessionID:id,signal})
+  const pass=()=>h['execute.before']({sessionID:id,tool:'velvet_report',input:{task:key,lease:'current',outcome:'pass'}})
+  await assert.rejects(apply(),/active/)
+  claim('engineer')
+  assert.throws(pass,/native edit/)
+  await assert.rejects(apply(),/stale/)
+  current=deny=true
+  await assert.rejects(apply(),/denied/)
+  deny=false
+  await assert.rejects(apply(),/active/)
+  claim('engineer')
+  assert.equal((await apply()).output,undefined)
+  assert.equal(edits,1)
+  pass()
+  claim('validator')
+  const shell=command=>h['execute.after']({sessionID:id,tool:'shell',input:{command},status:'completed',result:{metadata:{exit:0}}})
+  shell('pwd')
+  assert.throws(pass,/suite/)
+  shell('python -m unittest')
+  pass()
+  claim('reviewer')
+  h['execute.after']({sessionID:id,tool:'subagent',input:{agent:'explore'},status:'completed',result:{output:{sessionID:'review'}}})
+  await assert.rejects(pass(),/Wait/)
+  outcome='succeeded'
+  await pass()
 })

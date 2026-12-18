@@ -22,6 +22,9 @@ def board():
         db.execute("BEGIN IMMEDIATE")
         row = db.execute("SELECT data FROM state WHERE id=1").fetchone()
         b = json.loads(row[0]) if row else dict(package=DEFAULT, tasks={}, proposals={}, version=0, results=[])
+        package = b["package"]
+        if "development" not in package["agents"] and {"engineer","validator","reviewer"} <= package["agents"].keys():
+            package["teams"].setdefault("development", ["engineer","validator","reviewer"])
         for section in ("flows", "conditions"):
             b["package"].setdefault(section, {})
         yield b
@@ -204,7 +207,14 @@ def claim(task: str):
         job = brief(b, t)
         t.pop("dispatched", None)
         t.update(status="running", lease=uid())
-        return dict(job, lease=t["lease"], goal=t["goal"])
+        return dict(job, lease=t["lease"], goal=t["goal"], team=t["team"])
+
+
+def check_lease(task: str, lease: str):
+    """Check an engineering lease before handing a change to OpenCode."""
+    with board() as b:
+        t = b["tasks"][task]
+        return t["status"] == "running" and t.get("lease") == lease and t["team"] == "development" and t["steps"][t["index"]] == "engineer"
 
 
 def reserve_batch(leases: dict):

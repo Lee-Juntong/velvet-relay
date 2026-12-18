@@ -1,4 +1,4 @@
-# Velvet Relay development guide · 0.9.0
+# Velvet Relay development guide · 0.10.0
 
 Reviewed on 2026-12-18 against [AutoByteus](https://autobyteus.com/), the [sampled workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7) and [OpenCode project configuration](https://opencode.ai/docs/config/). [中文交接摘要](docs/CHAT_SUMMARY.md)
 
@@ -31,6 +31,12 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 | Keyword-free dispatch | Project marker and parent step hook | Verified | test_gui.cjs | Coordinator chooses task boundaries, extra model calls possible |
 
 ## Implementation
+
+On OpenCode 2.6.3 the development route uses a General proposal, native Patch under the parent context, a test command with a successful exit and a fresh Explore review. The host checks the engineering lease before Patch. Report `current` resolves against this turn and task. SQLite rejects expired reports. The test detector recognizes common runner names. The coordinator judges coverage and review findings. Review the diff and test output before deployment.
+
+The Windows check used the installed 2.6.3 server in an isolated profile with CLAUDE.md discovery disabled. One session command in Chinese requested queue repair. All five sessions used SSS GPT-6.1 Terra. The parent made 25 successful tool calls with no additional user input. Explore caught missing initialization before first enqueue. The second implementation raised the suite from four to seven passing tests. The final board state was done. The Desktop video replays those imported sessions. Android footage is from 0.9.0.
+
+In a separate check just one of twelve contenders claimed a job. Recovery issued a fresh token and rejected stale and repeated acknowledgements. A repeated enqueue key created another row. The sample guarantees neither key deduplication nor exactly-once external effects. Earlier runs stalled on guessed permissions, patch context mismatch or the revision limit. The final run demonstrates one successful case. A model can still stop prematurely.
 
 1. The OpenCode 2.6 server hook attaches the parent session to each plan. The MCP server creates the tasks and stores a random read capability for this plan in one SQLite transaction.
 2. OpenCode owns child execution, permissions and chat. The coordinator owns leases, outcomes and a short public result per step. A successful child can still leave work paused. Only a final accepted role marks a task done.

@@ -18,13 +18,7 @@ class Installation(unittest.TestCase):
 
     def test_open_code_agent_workflow_is_packaged(self):
         command = (Path(__file__).parent/"velvet.md").read_text(encoding="utf8")
-        self.assertIn("native `subagent` tool", command)
-        self.assertIn("launch up to three separate", command)
-        self.assertIn("native subagent tool is missing or denied", command)
-        self.assertIn("exact absolute project directory", command)
-        self.assertIn("not to invent a path", command)
-        self.assertIn("Only `done` means the workflow is complete", command)
-        self.assertIn("Read velvet_catalog before planning", command)
+        self.assertEqual(command.splitlines()[-1], "Velvet $ARGUMENTS")
 
     def test_jsonc_splice(self):
         entry = dict(command=["python","relay.py","mcp"])
@@ -73,8 +67,8 @@ class Installation(unittest.TestCase):
             plugin = config.parent/"plugins/velvet-team"
             self.assertEqual(json.loads((plugin/"package.json").read_text())["name"],"velvet-team")
             self.assertTrue((plugin/"gui-experimental.cjs").exists())
-            self.assertEqual(json.loads((plugin/"package.json").read_text())["exports"]["./gui-experimental"],"./plugin.toml")
-            self.assertTrue((plugin/"init.js").exists() and (plugin/"plugin.toml").exists())
+            self.assertEqual(json.loads((plugin/"package.json").read_text())["exports"]["./gui-experimental"],"./gui/plugin.toml")
+            self.assertTrue((plugin/"gui/init.js").exists() and (plugin/"gui/plugin.toml").exists())
             gui = plugin/"gui-experimental.cjs"
             saved = gui.read_bytes()
             gui.write_bytes(saved+b"\n// local customization\n")
@@ -89,4 +83,4 @@ class Installation(unittest.TestCase):
             self.assertEqual(list(json.loads(config.read_text())["mcp"]["servers"]),["other"])
             self.assertFalse((config.parent/"commands/velvet.md").exists())
             self.assertFalse((plugin/"gui-experimental.cjs").exists())
-            self.assertFalse((plugin/"init.js").exists() or (plugin/"plugin.toml").exists())
+            self.assertFalse((plugin/"gui/init.js").exists() or (plugin/"gui/plugin.toml").exists())

@@ -2,22 +2,9 @@
 
 For the global install, see the [quick start](README.md). In the commands below you can replace `python relay.py` with `velvet`. Run both OpenCode and Velvet in the same project directory. The example files live in this repository.
 
-A local team coordinator for OpenCode. Ask for a task in your current OpenCode session and it records the plan, runs each role using that session's project tools, and stores evidence and handoffs. A rejected design can go back to its author. A lesson can be tested on real prompts before you adopt it.
-
-Built independently from the workflows described on [AutoByteus](https://autobyteus.com/). The MCP server, SQLite board, CLI and web dashboard use the Python standard library. OpenCode supplies the default agent runtime.
-
 ## Start in this checkout
 
-Use Python 3.10+ as `python` and OpenCode 2 with a configured model. Run `python install.py` to install this checkout globally. OpenCode discovers [opencode.json](opencode.json) in this project and inherits the global Velvet MCP entry. Review the installer before running it.
-
-```sh
-opencode mcp list
-opencode
-```
-
-Look for **velvet connected**. If this is a newly opened directory, allow startup to finish and check again. Use `opencode reload` after changing the configuration. Try this request in OpenCode.
-
-> Use Velvet to check the README, then write an article based on the findings. Keep the research and article as separate dependent tasks, and complete both in this session.
+Run `python install.py` in the checkout and `opencode reload` to load Velvet. Verify with `opencode mcp list`.
 
 OpenCode records approval when the user directly asks it to complete the task. Ask it to plan only when you want tasks to remain pending. For the optional dashboard workflow, run `python relay.py serve` in a second terminal. The separate watcher and CLI worker remain available for background execution and remote synchronization. Each model step may incur provider costs.
 
@@ -129,18 +116,10 @@ The MCP approval tool can approve a task that the user has directly asked this s
 
 ## Verification and size
 
-The 2.6 panel uses the native GUI manifest, Sessions, Tabs and Layout APIs. Its narrow Team tab was tested by resizing OpenCode Desktop 2.6.3. The installer keeps the legacy GUI export for a detected 2.5.1 CLI. Use matching CLI and Desktop versions. Restart the service after an upgrade if the host has cached the old export. Enable the read-only GUI package when asked.
+The 2.6 panel uses the native GUI manifest, Sessions, Tabs and Layout APIs. Its narrow Team tab was tested by resizing OpenCode Desktop 2.6.3. The installer keeps the legacy GUI export for a detected 2.5.1 CLI. Use matching CLI and Desktop versions. Restart the service after an upgrade if the host has cached the old export. Desktop asks for trust when the plugin content changes. The GUI now lives in a separate directory and unchanged files are preserved. Migration or a GUI change can still require confirmation. Check the source before enabling it.
 
 Use `role` for one agent or `team` for a workflow. Conflicting role and team names fail before the plan commits. The default article workflow rejects recognizable source edits. This heuristic cannot classify every prompt. MCP `report` now returns a structured status, goal and completion flag, plus the next role when ready. The 2.6 server hook can queue up to three reminders in a Velvet turn for a claimed step reported ready. No automatic approvals are issued by this hook. It defers while native work is active and resets on a new prompt. No reminder is guaranteed after an interruption or service restart.
 
 The phone board fetches the most recent 100 non-archived OpenCode sessions in the exact project through the local CLI. It displays only parents linked to board plans and their descendants within that window. The native `/velvet-agents` command walks the current family and sends titles, roles and states to the current model for a summary. Use the board for a model-free view. iOS uses manual Refresh. Distinct top-level conversations remain separate. Use a single parent for related tasks.
-
-The Windows desktop test used SSS GPT-6.1 Terra. Two General children incorrectly inferred a read-only workspace. A follow-up in the parent created both modules with Patch and ran Node assertions. A three-stage research task then advanced through both ready states without user intervention. Two parallel Explore children verified the negative-number and Chinese-name cases, including a retry for a mistaken path and expected string. A single writer completed one step. All six tasks reached done. The Android emulator showed the same five sessions and changing states over a loopback test link. The separate official Android checks are recorded in [DEV.md](DEV.md). Physical devices remain unverified.
-
-`node --test test_gui.cjs` checks both panel contracts, session isolation, navigation, reminders and the mobile snapshot.
-
-`python -m unittest -v` exercises the MCP transport, dependencies, revision loops, leases, packages, approvals, live subprocess evaluation with a fixture, peer HTTP and optional FFmpeg playback.
-
-`python live_check.py` runs a real conditional workflow and a two-node approval and delivery test with the installed OpenCode CLI. It starts two temporary boards and performs three model calls. The current working directory is visible to the model. Use a disposable project and review provider costs. The ordinary test suite never calls a paid model.
 
 The size check compares every tracked text line here, including documentation and tests, with a conservative sample from [AutoByteus workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7). At that revision, 4,489 distinct TypeScript and Vue blobs under 25,000 bytes yielded 462,163 physical lines across the server, core and web trees. [measure.py](measure.py) defines the exact filters. Run it with a local upstream checkout at that revision as the only argument. A partial clone using `--filter=blob:limit=25000 --no-checkout` is sufficient. The script fails if this repository exceeds 1% of that sample. Binary media and installed runtimes are excluded.

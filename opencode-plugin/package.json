@@ -1,9 +1,9 @@
 {
   "name": "velvet-team",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "type": "module",
   "exports": {
     ".": "./index.js",
-    "./gui-experimental": "./plugin.toml"
+    "./gui-experimental": "./gui/plugin.toml"
   }
 }
