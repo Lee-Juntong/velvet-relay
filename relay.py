@@ -18,7 +18,7 @@ from teams import require
 
 
 TOOLS = {fn.__name__: fn for fn in (db.plan, db.catalog, db.inspect_task, db.handoff,
-                                    db.claim, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
+                                    db.claim, db.reserve_batch, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
 
 
 VIEW = "ui://velvet/team.html"
@@ -102,7 +102,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.7.1"), capabilities=dict(tools={}, resources={}))
+        serverInfo=dict(name="velvet-relay", version="0.8.0"), capabilities=dict(tools={}, resources={}))
     if method == "ping":
         return {}
     if method == "resources/list":

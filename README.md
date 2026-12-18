@@ -30,6 +30,18 @@ The Velvet task history keeps role instructions, evidence, review findings and h
 
 [![OpenCode coordinates two Velvet roles, launches built-in subagents, and records the results in the same project session](docs/opencode-session.png)](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4)
 
+## Run independent reviews together
+
+In OpenCode 2.6 ask **“Use Velvet to check prices and shipping in parallel. Let me choose a model for each reviewer first.”** OpenCode can ask one question per task. Both reviewers can be Explore with different models.
+
+For a precise choice, use unique task labels and model IDs from your own catalog.
+
+```text
+Velvet [@Prices=sss/gpt-6.1-terra,@Shipping=sss/gpt-6.2-sol] Run two independent Explore reviews in parallel. Prices checks the total for two $60 items. Shipping checks free delivery at $100. Use only these facts.
+```
+
+Velvet groups two or three claimed tasks into one launch. OpenCode runs each child in its own session. Dependencies and shared edits should run in sequence. [Test results and reproduction](DEV.md#parallel-review-check)
+
 ## Choose the model
 
 Pick the coordinator in OpenCode's normal model menu. To choose a reviewer, ask **“Use Velvet to review my changes. Let me choose the Explore model first.”** The coordinator can use OpenCode's native question picker to offer available models. With no selection, new children use their configured agent model or inherit the parent. Review the provider before sending sensitive code.

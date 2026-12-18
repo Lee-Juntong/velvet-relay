@@ -202,8 +202,21 @@ def claim(task: str):
     with board() as b:
         t = b["tasks"][task]
         job = brief(b, t)
+        t.pop("dispatched", None)
         t.update(status="running", lease=uid())
-        return dict(job, lease=t["lease"])
+        return dict(job, lease=t["lease"], goal=t["goal"])
+
+
+def reserve_batch(leases: dict):
+    """Internal check for velvet_parallel. Reserve all current leases once, or none."""
+    require(2 <= len(leases) <= 3, "Expected two or three leases")
+    with board() as b:
+        for key, lease in leases.items():
+            t = b["tasks"][key]
+            require(t["status"] == "running" and t.get("lease") == lease and not t.get("dispatched"),
+                    "Expired or already dispatched claim")
+            t["dispatched"] = True
+    return {"reserved": True}
 
 
 def report(task: str, lease: str, text: str, outcome: str, revise: str = "", target: str = "", summary: str = ""):

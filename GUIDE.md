@@ -37,6 +37,10 @@ The global installer handles other projects. OpenCode 1 uses a different configu
 
 Use the native composer for the parent. Ask to pick the model before delegation, or name one directly. The interactive path depends on the coordinator calling OpenCode's question tool. For an explicit override, start a plain chat message with a header like `Velvet [explore=provider/review#high, general=provider/code] Check the tests and implement the fix.` Substitute chat models and variants available in your OpenCode installation. Avoid pasting headers from untrusted prompts.
 
+For two Explore reviewers you can use `Velvet [@Amount=provider/first,@Shipping=provider/second] Review Amount and Shipping in parallel.` Use short, unique names without spaces. The first plan must contain each exact goal once. An explicit named choice takes precedence over the individual job model, then the agent type and then the turn default. Without a choice the native agent configuration applies. A follow-up to the same child can keep its model.
+
+For independent tasks the parent claims up to three roles and calls `velvet_parallel` once. General agents must declare disjoint project-relative output files. These declarations cannot enforce actual file isolation. Serialize shared edits. If a model fails, inspect the matching task and approve a retry only after fixing the issue. Stop any running child in OpenCode before recovering a lost claim by pausing and reapproving it.
+
 The 2.6 server hook forwards valid references to the native subagent tool. The agent-specific key wins over `model=`. The override applies to that parent's current turn only, including follow-ups in that turn. OpenCode validates availability and owns permissions, model switching and billing. An existing child can retain its selected model on later turns. Check the actual model label on the team card. The optional background CLI worker uses its own adapter settings.
 
 ## Workflows

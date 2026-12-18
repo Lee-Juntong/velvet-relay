@@ -54,6 +54,29 @@ class TestRelay(unittest.TestCase):
             self.assertIn("risk", run.call_args_list[0].args[1])
         self.assertIn("receipt", db.claim(second)["prompt"])
 
+    def test_reserve_batch(self):
+        a, b = self.ready("reviewer"), self.ready("reviewer")
+        leases = {key: db.claim(key)["lease"] for key in (a,b)}
+        db.decide(b, "pause")
+        with self.assertRaises(ValueError):
+            db.reserve_batch(leases)
+        self.assertNotIn("dispatched", db.inspect_task(a))
+        db.decide(b, "approve")
+        with self.assertRaises(ValueError):
+            db.reserve_batch(leases)
+        leases[b] = db.claim(b)["lease"]
+        def reserve(_):
+            try:
+                return db.reserve_batch(leases)["reserved"]
+            except ValueError:
+                return False
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            self.assertEqual(sum(pool.map(reserve, range(2))), 1)
+        self.assertEqual(db.report(a, leases[a], "checked", "pass"), "done")
+        db.decide(b, "cancel")
+        with self.assertRaises(ValueError):
+            db.report(b, leases[b], "late", "pass")
+
     def test_concurrent_claim(self):
         key = self.ready()
         def attempt(_):

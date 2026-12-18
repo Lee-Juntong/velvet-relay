@@ -38,7 +38,9 @@ the role is complete. Use
 and include concrete findings. Continue claiming and reporting until the task is done or blocked.
 
 When the plan has independent, ready tasks, claim each task in the parent and launch up to three separate
-subagents concurrently, one per claimed role. Do not parallelize tasks with unfinished predecessors or edits
+subagents concurrently, one per claimed role. On 2.6 use velvet_parallel once with all independent claims.
+Give each job its task key, agent, constraints in prompt, explicit user-selected model if any, and disjoint relative writes for general.
+For model choices use one question per task, including same-type agents. Keep each @name exactly as the task goal without @. Do not parallelize tasks with unfinished predecessors or edits
 that touch the same files. Collect each child result and report it to the matching Velvet task and lease. If the
 native subagent tool is missing or denied, perform that role in the parent session. Never claim work for an
 unfinished dependency.

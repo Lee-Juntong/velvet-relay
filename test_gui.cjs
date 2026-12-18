@@ -117,7 +117,7 @@ test('renders host sessions, opens native tabs and exposes refresh errors', asyn
 function host26() {
   const callbacks = {}, queued = [], opens = []
   const hook = async (name,fn) => { callbacks[name] = fn }
-  const ctx = { app:{version:'2.6.3'},tool:{hook}, session:{hook,synthetic:async m => queued.push(m)},
+  const ctx = { app:{version:'2.6.3'},tool:{hook,transform:fn=>fn({add:t=>{callbacks[t.name]=t.execute}})}, session:{hook,synthetic:async m => queued.push(m)},
     command:{transform:async fn => fn({add:spec => { callbacks[spec.name] = spec.execute }})} }
   const id = 'ses_parent', key = 'abc123456789'
   const tool = (name, data, input={task:key}) => callbacks['execute.after']({sessionID:id,tool:'velvet_'+name,
@@ -267,4 +267,94 @@ test('Mobile card handles delayed reads, visibility, stale responses and final r
   assert.equal(nodes['#team'].open,false)
   listeners.visibilitychange()
   assert.equal(timers.size,0)
+})
+
+async function batchHost(text='Velvet parallel reviews') {
+  const {ctx,callbacks:h,id,tool}=host26(), launches=[], controller=new AbortController()
+  const jobs=['aaaaaaaaaaaa','bbbbbbbbbbbb','cccccccccccc'].map((task,i)=>({task,agent:'explore',prompt:'Review '+i}))
+  const claim=i=>tool('claim',{lease:'private',goal:['金额','免邮','折扣'][i],prompt:'Scope '+i},{task:jobs[i].task})
+  const native={id:'subagent',execute:async(input,context)=>{
+    launches.push(input)
+    return {output:{sessionID:'child-'+input.description}}
+  }}
+  const reserve={id:'velvet_reserve_batch',execute:async()=>({output:{reserved:true}})}
+  ctx.tool.list=async()=>[reserve,native]
+  await (await import('./opencode-plugin/index.js')).default.setup(ctx)
+  h.prompt({sessionID:id,prompt:{text}})
+  claim(0)
+  claim(1)
+  const run=(batch=jobs.slice(0,2))=>h.velvet_parallel({jobs:batch},{sessionID:id,signal:controller.signal})
+  return {h,id,tool,jobs,claim,launches,run,native,reserve,controller}
+}
+test('One native launch per task, all started before any returns, model chosen by name',async()=>{
+  const {jobs,run,claim,native,h,id}=await batchHost('Velvet [explore=p/base,@免邮=p/sol#high,@金额=p/terra] 并行')
+  claim(2)
+  const pending=[]
+  native.execute=(input,context)=>new Promise(resolve=>pending.push({input,context,resolve}))
+  const result=run([...jobs].reverse())
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(pending.map(p=>p.input.model),['p/base','p/sol#high','p/terra'])
+  for (const {input,context,resolve} of pending.reverse()) {
+    assert.equal(context.sessionID,id)
+    assert.match(input.prompt,/Scope/)
+    resolve({output:{sessionID:'child-'+input.description}})
+  }
+  const answer=await result
+  assert.doesNotMatch(answer.content,/private/)
+  assert.deepEqual(JSON.parse(answer.content.split('\n')[0]).map(r=>r.sessionID),['child-折扣','child-免邮','child-金额'])
+  await assert.rejects(run(jobs),/unstarted/)
+  const follow={sessionID:id,tool:'subagent',input:{agent:'explore',description:'More',sessionID:'child-金额'}}
+  h['execute.before'](follow)
+  assert.equal(follow.input.model,'p/terra')
+})
+test('Reject incomplete, conflicting, duplicate and cancelled work before launching',async()=>{
+  const {h,id,tool,run,jobs,launches,controller}=await batchHost()
+  assert.throws(()=>h['execute.before']({sessionID:id,tool:'subagent',input:{agent:'explore'}}),/velvet_parallel/)
+  await assert.rejects(run([jobs[0],jobs[0]]),/distinct/)
+  await assert.rejects(run(jobs),/Claim/)
+  await assert.rejects(run([...jobs,jobs[0]]),/Claim/)
+  await assert.rejects(run(jobs.slice(0,2).map((j,i)=>({...j,agent:'general',writes:[i?'src/a.js':'Src\\A.js']}))),/Conflicting/)
+  tool('decide','cancelled',{key:jobs[1].task,action:'cancel'})
+  await assert.rejects(run(),/Claim/)
+  controller.abort()
+  await assert.rejects(run(),/interrupted/)
+  assert.equal(launches.length,0)
+})
+test('Current leases required even across cancellation during dispatch and new prompts',async()=>{
+  for (const reason of ['expired','pause','stop','abort']) {
+    const {h,id,tool,run,jobs,launches,reserve,controller}=await batchHost()
+    reserve.execute=async({leases})=>{
+      assert.equal(Object.keys(leases).length,2)
+      if (reason==='pause') tool('decide','paused',{key:jobs[0].task,action:'pause'})
+      if (reason==='stop') h.prompt({sessionID:id,prompt:{text:'stop'}})
+      if (reason==='abort') controller.abort()
+      return {output:{reserved:reason!=='expired'}}
+    }
+    await assert.rejects(run(),/Stale/)
+    assert.deepEqual(launches,[])
+  }
+})
+test('Independent model failures do not relaunch siblings or change their defaults',async()=>{
+  const {jobs,run,native,launches}=await batchHost()
+  jobs[1].model='provider/unavailable'
+  const start=native.execute
+  native.execute=async(input,ctx)=>{
+    if (input.model) throw Error('Unavailable')
+    return start(input,ctx)
+  }
+  const {content}=await run()
+  assert.match(content,/child-金额.*Unavailable.*Block/)
+  assert.equal(launches.length,1)
+  assert.equal(launches[0].model,undefined)
+  await assert.rejects(run(),/unstarted/)
+})
+test('No silent fallback for ambiguous model targets or absent native tools',async()=>{
+  const {h,id}=await batchHost('Velvet [@金额=p/a,@免邮=p/b] 并行')
+  const plan={sessionID:id,tool:'velvet_plan',input:{tasks:[{goal:'金额'},{goal:'金额'}]}}
+  assert.throws(()=>h['execute.before'](plan),/exactly once/)
+  h.prompt({sessionID:id,prompt:{text:'Velvet [@免邮=typo] check'}})
+  assert.throws(()=>h['execute.before'](plan),/Invalid/)
+  const tools={velvet_parallel:{},velvet_reserve_batch:{}}
+  h.context({sessionID:id,tools})
+  assert.deepEqual(tools,{})
 })

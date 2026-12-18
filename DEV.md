@@ -1,10 +1,10 @@
-# Velvet Relay development guide · 0.7.1
+# Velvet Relay development guide · 0.8.0
 
 Reviewed on 2026-12-18 against [AutoByteus](https://autobyteus.com/), the [sampled workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7) and [OpenCode project configuration](https://opencode.ai/docs/config/). [中文交接摘要](docs/CHAT_SUMMARY.md)
 
 ## Feature comparison
 
-Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last two rows track Velvet-specific requirements.
+Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last three rows track Velvet-specific requirements.
 
 | Capability | Implementation and owner | Status | Evidence | Limit or next check |
 | --- | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 | Live team and human chat summary | OpenCode MCP Apps, team.html and report summaries | Verified | test_summary_scope | Plan-scoped inline view, no persistent mobile sidebar |
 | Project selection | project.py, local OpenCode configuration and private user state | Verified | test_project_choice | CLI verified, Tk picker requires a graphical environment |
 | Select a child model | OpenCode question and subagent tools, 2.6 input hook | Verified | test_gui.cjs | One provider tested live, multi-provider routing uses fixtures |
+| Parallel native reviewers | OpenCode 2.6 subagent executor plus SQLite lease reservation | Verified | check_parallel.py | Two or three claimed jobs per batch, tested with Explore |
 
 ## Implementation
 
@@ -35,6 +36,26 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 3. A selected project advertises an MCP App on plan. The client passes its resource URI in tool metadata. The card uses the host bridge to read only this plan and the current native session family. The server filters the most recent 100 unarchived sessions to the exact directory. Older sessions may disappear from the roster.
 4. The summary combines counts with natural-language goals and explicit result sentences. It never extracts chain of thought or full role history. Summary text is model-authored and must be checked against the evidence. A new approval clears the prior blocker. Without a summary the card shows goal and state. Chinese goals select Chinese labels.
 5. The visible app polls every three seconds while work is open, retries delayed reads and stops after tasks close and no visible member is active. Disabled projects reject resource reads. The host can retain old rendered content. Treat the capability and conversation as private.
+
+## Parallel review check
+
+OpenCode 2.6.3 [creates a child and checks its model and permissions](https://github.com/anomalyco/opencode/blob/v2.6.3/packages/core/src/tool/plugin/subagent.ts). Its [job service](https://github.com/anomalyco/opencode/blob/v2.6.3/packages/core/src/session/subagent-job.ts) resumes the child in the background. The 0.7.1 order review used separate assistant messages. The second message waited 19,777 ms for its first token. Its child started 16,010 ms after the first child went idle.
+
+In 0.8.0 the parent still plans, approves and claims. A single `velvet_parallel` call checks distinct claims and declared writes, then reserves all leases in one transaction. Each new claim clears its prior reservation. The plugin calls the registered native executor for every job with the original parent context before awaiting the group. Native model resolution, agent permissions and depth checks apply. Other plugins that only hook individual tool calls may see just the batch. No separate worker runs. Background results and report leases match by session and task, independent of completion order.
+
+The coordinator still has to identify independent work. Explicit parallel reviewer plans guard against premature solo launches. A lost connection after reservation requires inspection and manual lease recovery. Cancelling a board task invalidates late reports. Stop running children in OpenCode separately. Path checks compare declared names and cannot resolve symlinks or enforce edits.
+
+Windows OpenCode 2.6.3 service tests used synthetic orders in empty directories. All successful batches received one native result per child and accepted every report. Each row measures the latest start minus the earliest start and the earliest idle minus the latest start. A positive shared interval proves overlapping native sessions. Provider hardware scheduling is outside this measurement.
+
+- First pair with Terra and Sol started 44 ms apart and shared 6,539 ms.
+- First trio with Sol, Terra and Astra started within 83 ms and shared 1,876 ms.
+- Two reviewers inheriting Terra started 44 ms apart and shared 6,937 ms.
+- Release build with Terra and Sol started 97 ms apart and shared 4,667 ms.
+- Release build with Astra, Sol and Terra started within 85 ms and shared 3,154 ms.
+
+An additional unavailable-model test produced one completed Terra review and one paused task. No substitute child started. The live checks used the installed service API. GUI and phone checks below are from earlier releases.
+
+For a fresh single-batch session try the Prices and Shipping example in the README. After both reports, run `python check_parallel.py SESSION Prices=sss/gpt-6.1-terra Shipping=sss/gpt-6.2-sol` with your actual ID and model choices. This reads local OpenCode exports, compares child and assistant model IDs, parentage, outcomes and completion messages, then fails on zero or negative overlap. Use a new session without follow-ups or retries.
 
 ## Reproduce the mobile check
 
