@@ -16,7 +16,6 @@ import bridges
 import creator
 import teams
 
-
 class Extensions(unittest.TestCase):
     def test_skill_creator_requires_review(self):
         with patch.object(creator, "run", return_value='{"lesson":"Write simply","reason":"Clarity"}'):

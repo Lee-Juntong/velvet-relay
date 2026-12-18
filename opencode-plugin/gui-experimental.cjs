@@ -13,17 +13,9 @@ function snapshot(session) {
     if (!parent) break;
     root = parent;
   }
-  const family = new Set([root]);
-  for (let i = 0; i < all.length; i++) {
-    let changed = false;
-    for (const item of all) {
-      if (item.parentID && family.has(item.parentID) && !family.has(item.id)) {
-        family.add(item.id);
-        changed = true;
-      }
-    }
-    if (!changed) break;
-  }
+  const family = new Map([[root,0]]);
+  for (const [id,depth] of family) for (const item of all)
+    if (item.parentID === id && !family.has(item.id)) family.set(item.id,depth+1);
   const rows = all.filter(item => family.has(item.id)).map(item => {
     const waiting = (data.permission.list(item.id) || []).length > 0;
     const native = data.status(item.id);
@@ -31,13 +23,7 @@ function snapshot(session) {
     const status = waiting ? 'Needs permission' : running ? 'Running' :
       ({ succeeded: 'Finished', failed: 'Failed', interrupted: 'Interrupted' }[item.outcome] ||
         (native === 'idle' ? 'Idle' : 'Unknown'));
-    let depth = 0, parent = item.parentID;
-    const seen = new Set([item.id]);
-    while (parent && family.has(parent) && !seen.has(parent)) {
-      seen.add(parent);
-      depth++;
-      parent = all.find(row => row.id === parent)?.parentID;
-    }
+    const depth = family.get(item.id);
     return { id: item.id, title: item.title || 'Untitled session', depth, status,
       agent: item.id === root ? 'Coordinator' : item.agent || 'Subagent',
       current: item.id === session.id, running, waiting };

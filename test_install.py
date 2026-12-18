@@ -9,7 +9,6 @@ from unittest.mock import patch
 
 import install
 
-
 class Installation(unittest.TestCase):
     def test_project_config_does_not_shadow_global_velvet(self):
         config = json.loads((Path(__file__).parent/"opencode.json").read_text(encoding="utf8"))

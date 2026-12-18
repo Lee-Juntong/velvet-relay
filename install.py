@@ -13,8 +13,8 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.10.0"
-FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
+VERSION = "0.11.0"
+FILES = ("board.py bridges.py creator.py node.py transfer.py packages.py relay.py teams.py worker.py "
          "project.py phone.html team.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
          "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs "
          "opencode-plugin/gui/plugin.toml opencode-plugin/gui/init.js").split()

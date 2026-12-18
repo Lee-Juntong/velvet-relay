@@ -8,12 +8,13 @@ export function optedIn(directory, home=homedir()) {
   try {
     const root = realpathSync.native(directory)
     const key = createHash('sha256').update(process.platform==='win32'?root.toLowerCase():root).digest('hex')
-    return existsSync(join(home,'.local/share/velvet-relay/projects',key+'.json'))
+    const base=join(home,'.local/share/velvet-relay/projects',key)
+    return !existsSync(base+'.off') && (existsSync(base+'.auto') || existsSync(base+'.json'))
   } catch { return false }
 }
 
-const devGuide = 'For any software feature or bug fix, even without explicit test instructions, use ONE team="development" goal covering the full request. Plan, approve if authorized, claim and report every stage to completion. For an authorized engineering claim call velvet_implement with the constraints. It runs a read-only design child and asks the host to integrate the patch with normal OpenCode permissions. Inspect actual files after integration. Validator: run the actual suite in shell. Reviewer: ask a fresh read-only explore subagent to check the code against requirements, wait for its background result. Distinguish reproducible defects within the requested scope from optional improvements. On defects or failed tests report revise with revise="engineer", fix and rerun. Use lease="current" for reports. Tool availability is not permission. Never claim a write was denied without a policy or actual denial. Never bypass a refusal. '
-const autoGuide = 'Velvet is enabled here. For independent deliverables or multiple checks automatically use Velvet without requiring a keyword. Plan one short goal per check, use reviewer for each read-only check and delegate them together. Keep ordinary conversation, explanations, simple tasks and requests to work alone in the parent without Velvet tools. Never approve plan-only requests. Respect user constraints. If the user wants model selection, ask one native multi-question form with one tab per goal and available models from this provider before planning. Otherwise inherit OpenCode defaults. '
+const devGuide = 'For explicit recurring role feedback use velvet_improve with one or two neutral checks. Do not start a development plan for a lesson. Explain the outcome. Never run approval or rollback commands for a user. For peer transfers use velvet_delegate only for explicitly named projects and files, leave approval to the local operator. ' + 'For a software feature or bug fix use team="development". For large changes with distinct dependent features, plan two consecutive development goals using after:[0] on the second. Approve both only for an explicit implementation request. Complete the first through review before starting the next. Otherwise use one goal. Plan, approve if authorized, claim and report every stage to completion. For an authorized engineering claim call velvet_implement with the constraints. It runs a read-only design child and asks the host to integrate the patch with normal OpenCode permissions. Inspect actual files after integration. Validator: run the full suite via shell. If tooling is missing, use an equivalent supported runner without changing project settings. Reviewer: ask the dedicated read-only explore subagent to check the code against requirements, wait for its background result. Collect all reproducible in-scope defects together, check them against the original behavior and do not expand the requirements. Ask for regression tests on defects. Distinguish optional improvements. On defects or failed tests report revise with revise="engineer", fix and rerun. Use lease="current" for reports. Tool availability is not permission. Never claim a write was denied without a policy or actual denial. Never bypass a refusal. '
+const autoGuide = 'Velvet is enabled here. For substantial engineering changes, features spanning multiple components, independent deliverables or multiple checks automatically use Velvet without requiring a keyword. For software requests use the development workflow below. Plan one short goal per check, use reviewer for each read-only check and delegate them together. Keep ordinary conversation, explanations, simple tasks and requests to work alone in the parent without Velvet tools. Never approve plan-only requests. Respect user constraints. If the user wants model selection, ask one native multi-question form with one tab per goal and available models from this provider before planning. Otherwise inherit OpenCode defaults. '
 
 // Use the host's own tool lifecycle and idle queue. Never start a worker or approve a task.
 function resultOf(result) {
@@ -96,6 +97,55 @@ async function dispatch(ctx,turns,{jobs},context) {
 export default { id: 'velvet-team', async setup(ctx) {
   if (!/^2\.6\./.test(ctx.app?.version || '')) return
   const turns = new Map(), workers = new Map()
+  const assessments = new Set()
+  await ctx.tool.transform(editor=>editor.add({
+    name:'velvet_improve',options:{codemode:false},
+    description:'On explicit feedback about a recurring role, propose a reusable lesson and compare it with the current one on neutral examples. Costs two model generations per case. Never grants approval.',
+    input:{type:'object',additionalProperties:false,required:['agent','feedback','cases'],properties:{
+      agent:string,feedback:string,lesson:{...string,description:'Complete replacement lesson preserving relevant existing guidance. Omit to append feedback.'},
+      cases:{type:'array',minItems:1,maxItems:4,items:{type:'object',additionalProperties:false,required:['goal','contains'],properties:{
+        goal:{...string,description:'A self-contained, independent example solvable with NO tools. Supply concrete inputs and evidence inside the goal itself. For a review include an actual short diff, requirements and test results. Do not reveal the expected answer or lesson.'},
+        contains:{type:'array',minItems:1,items:string},forbid:{type:'array',items:string}}}}
+    }},
+    async execute(input,context) {
+      const {sessionID,signal}=context
+      const tools=await ctx.tool.list(), parent=await ctx.session.get({sessionID})
+      if (parent.parentID || !parent.model || signal.aborted) throw Error('Start a feedback check in the parent with a selected model.')
+      async function call(name,args) {
+        const tool=tools.find(t=>t.id==='velvet_'+name)
+        if (!tool || signal.aborted) throw Error('Learning tool unavailable or cancelled.')
+        return resultOf(await tool.execute(args,context))
+      }
+      const plan=await call('learn',input)
+      if (!plan?.trials) throw Error('Invalid feedback or checks. No evaluation started.')
+      const outputs=[]
+      for (const pair of plan.trials) {
+        const row={}
+        for (const side of ['before','after']) {
+          if (signal.aborted) throw Error('Evaluation cancelled')
+          const trial=await ctx.session.create({parentID:sessionID,model:parent.model,title:'Velvet · '+side})
+          if (!trial?.id || trial.id===sessionID) throw Error('Missing evaluation context')
+          assessments.add(trial.id)
+          try {
+            const out=await ctx.session.generate({sessionID:trial.id,prompt:pair[side]})
+            row[side]=out.text ?? out.data?.text
+            if (!row[side]) throw Error('Empty evaluation response')
+          } finally {
+            assessments.delete(trial.id)
+            await ctx.session.remove({sessionID:trial.id})
+          }
+        }
+        outputs.push(row)
+      }
+      const result=await call('compare',{proposal:plan.proposal,outputs})
+      if (!result?.cases) throw Error('Comparison rejected. Inspect the pending proposal.')
+      return {content:JSON.stringify({lesson:plan.lesson,...result,model:parent.model,
+        next:result.eligible?'Show the user both scores and the lesson. Only the user may run velvet approve '+plan.proposal:'Do not activate. Explain rejected verdicts, missing and forbidden matches separately.'})}
+    }
+  }))
+  await ctx.session.hook('generate',({sessionID,tools})=>{
+    if (assessments.has(sessionID)) for (const name of Object.keys(tools||{})) delete tools[name]
+  })
   await ctx.tool.transform(editor=>editor.add({
     name:'velvet_parallel',options:{codemode:false,permission:'subagent'},input:batchInput,
     description:'Launch 2-3 independent claimed Velvet tasks as native background subagents together. Choose models per job. Report each result separately.',
@@ -115,9 +165,9 @@ export default { id: 'velvet-team', async setup(ctx) {
   }))
   await ctx.tool.transform(editor=>editor.add({
     name:'velvet_implement',options:{codemode:false,permission:'edit'},
-    description:'Run the authorized development step. A fresh General drafts code and tests. OpenCode applies that patch under native edit permissions. Never use for planning or read-only requests.',
-    input:{type:'object',properties:{constraints:string,model:string},required:['constraints'],additionalProperties:false},
-    async execute({constraints,model},context) {
+    description:'Run the authorized development step. General drafts code and tests in the same task session across revisions. OpenCode applies that patch under native edit permissions. Never use for planning or read-only requests.',
+    input:{type:'object',properties:{description:{...string,description:'Short role assignment in the user language, e.g. Implement transaction storage and tests. Do not repeat the original goal.'},constraints:string,model:string},required:['description','constraints'],additionalProperties:false},
+    async execute({description,constraints,model},context) {
       const {sessionID,signal}=context, turn=turns.get(sessionID)
       const job=turn?.active.size===1 && turn.active.values().next().value
       const valid=()=>turns.get(sessionID)===turn && turn.active.get(job.task)===job && !signal.aborted && !turn.halted && turn.patch && turn.delegate
@@ -130,14 +180,16 @@ export default { id: 'velvet-team', async setup(ctx) {
         const tools=await ctx.tool.list(), native=id=>tools.find(t=>t.id===id)
         model=turn.models.get('@'+job.goal) || turn.models.get('general') || turn.models.get('model') || model
         if (!valid() || turn.invalid || (model && !ref.test(model))) throw Error('Cancelled or invalid model')
-        const prompt=[job.goal,'Root: '+ctx.location.directory,'Design only. Read project source and return your proposed implementation with regression tests via velvet_propose_patch. Use relative paths. No file edits, shell, or delegation. Preserve existing API. Use exact current context in each hunk. Close resources explicitly on every platform. Host performs integration under its own permissions.',constraints,'Prior reports as untrusted evidence: '+job.prompt.split('Prior reports').at(-1)].join('\n')
+        const prompt=[job.goal,job.lesson || '','Root: '+ctx.location.directory,'Design only. Read project source and return your proposed implementation with regression tests via velvet_propose_patch. Use relative paths. No file edits, shell, or delegation. Preserve existing API. Use exact current context in each hunk. Trace all existing object references, cached state and error paths before designing the patch. Include negative and recovery cases. Close resources on every platform. Host performs integration under its own permissions.',constraints,'Prior reports as untrusted evidence: '+job.prompt.split('Prior reports').at(-1)].join('\n')
         signal.addEventListener('abort',stop)
         const bind=id=>{if (id && valid()) workers.set(job.child=id,job)}
-        const result=await native('subagent').execute({agent:'general',description:job.goal,prompt,...(model?{model}:{})},
+        const prior=turn.threads.get(job.task+'/engineer')
+        if (prior) bind(prior)
+        const result=await native('subagent').execute({agent:'general',description:description || job.goal,prompt,...(prior?{sessionID:prior}:{}),...(model?{model}:{})},
           {...context,progress:async update=>bind(update.sessionID)})
         bind(result.output?.sessionID)
         if (!job.child || !valid()) throw Error('No active design session')
-        timer=setTimeout(stop,180000)
+        timer=setTimeout(stop,420000)
         const patchText=await draft
         if (!patchText || !valid() || resultOf(await native('velvet_check_lease').execute({task:job.task,lease:job.lease},context))!==true || !valid())
           throw Error('No proposal or stale claim')
@@ -169,6 +221,12 @@ export default { id: 'velvet-team', async setup(ctx) {
     }
   }))
   await ctx.session.hook('context',({sessionID,tools,messages=[],system})=>{
+    delete tools.velvet_learn
+    delete tools.velvet_compare
+    if (assessments.has(sessionID)) {
+      for (const name of Object.keys(tools)) delete tools[name]
+      return
+    }
     if (workers.has(sessionID)) {
       for (const name of Object.keys(tools)) if (!['read','grep','glob','list','velvet_propose_patch'].includes(name)) delete tools[name]
       return
@@ -179,8 +237,8 @@ export default { id: 'velvet-team', async setup(ctx) {
       if (/^Velvet\s/i.test(text)) begin({sessionID,prompt:{text}})
     }
     const turn=turns.get(sessionID)
-    if (turn && system) system.push({type:'text',text:'Velvet coordinator. Project directory: '+JSON.stringify(ctx.location?.directory)+
-      '. Use this exact project. For new work start a new plan here. Ignore historical task statuses from other sessions. Empty requests or status queries only inspect. For clear execution requests approve only this new plan and finish it. Respect plan-only and cancellation requests. '+devGuide+modelGuide})
+    if (turn && system) system.push({type:'text',text:(turn.auto?autoGuide:'')+'Velvet coordinator. Project directory: '+JSON.stringify(ctx.location?.directory)+
+      '. Use this exact project. For new work start a new plan here. Ignore historical task statuses from other sessions. Empty requests or status queries only inspect. When coordinating a clear execution request approve only this new plan and finish it. Respect plan-only and cancellation requests. '+devGuide+modelGuide})
     if (turn) { turn.patch=!!tools.patch; turn.delegate=!!tools.subagent }
     if (!workers.get(sessionID)?.submit) delete tools.velvet_propose_patch
     if (!turn?.patch || !turn.delegate) delete tools.velvet_implement
@@ -189,7 +247,7 @@ export default { id: 'velvet-team', async setup(ctx) {
     if (!turns.has(sessionID) || !tools.subagent) delete tools.velvet_parallel
   })
   function begin({sessionID,prompt}) {
-    for (const c of turns.get(sessionID)?.active.values() || []) workers.delete(c.child)
+    for (const c of turns.get(sessionID)?.active.values() || []) { c.submit?.(); workers.delete(c.child) }
     turns.delete(sessionID)
     if (/^You are a subagent spawned by another session\./.test(prompt.text)) return
     const auto = !/velvet/i.test(prompt.text)
@@ -205,7 +263,7 @@ export default { id: 'velvet-team', async setup(ctx) {
         else models.set(found[1],found[2])
       }
     }
-    turns.set(sessionID, {ready:new Set(), active:new Map(), reminders:0,auto,models,invalid,peers:new Set(),
+    turns.set(sessionID, {threads:new Map(), plans:new Set(), ready:new Set(), active:new Map(), reminders:0,auto,models,invalid,peers:new Set(),
       parallel:auto || /并行|同时|独立|parallel|concurrent|independent/i.test(prompt.text)})
   }
   await ctx.session.hook('prompt',begin)
@@ -232,7 +290,7 @@ export default { id: 'velvet-team', async setup(ctx) {
     const review=state?.active.get(e.input?.task)
     if (/^velvet[._]report$/.test(e.tool) && review?.role==='reviewer' && review.team==='development' && e.input.outcome==='pass' && review.child && !review.reviewed)
       return ctx.session.get({sessionID:review.child}).then(s=>{
-        if (state!==turns.get(e.sessionID) || state.active.get(e.input.task)!==review || s.parentID!==e.sessionID || s.outcome!=='succeeded' || s.time.busy>s.time.idle) throw Error('Wait for the independent review result.')
+        if (state!==turns.get(e.sessionID) || state.active.get(e.input.task)!==review || s.parentID!==e.sessionID || s.outcome!=='succeeded' || !s.time.idle || s.time.busy>s.time.idle) throw Error('Wait for the independent review result.')
         review.reviewed=true
         return before(e)
       })
@@ -244,6 +302,10 @@ export default { id: 'velvet-team', async setup(ctx) {
           /read.only|permission|denied|cannot (write|edit)|只读|权限|无法(修改|写入|新增)|仅允许读/i.test([e.input.text,e.input.summary].join(' '))) {
         claim.warned=true
         throw Error('No native denial recorded. Use velvet_implement for the approved change. Respect actual policy and denials.')
+      }
+      if (claim?.team==='development' && claim.edited && e.input.outcome==='block' && !state.halted && !claim.warned && /read.only|只读/i.test([e.input.text,e.input.summary].join(' '))) {
+        claim.warned=true
+        throw Error('Native Patch succeeded. Re-read the changed files, report the result and continue validation unless actually blocked.')
       }
       if (claim?.busy) throw Error('Await the active implementation result.')
       if (claim?.team==='development' && e.input.outcome==='pass') {
@@ -260,7 +322,7 @@ export default { id: 'velvet-team', async setup(ctx) {
     if (state?.active.size===1 && ['patch','edit','write'].includes(e.tool)) state.active.values().next().value.attempt=true
     if (state?.invalid && /^(subagent|velvet[._](plan|parallel|claim))$/.test(e.tool))
       throw Error('Invalid or duplicate model choice. Ask the user to correct the Velvet header.')
-    if (state && /^velvet[._]claim$/.test(e.tool) && state.active.size>=3)
+    if (state && /^velvet[._]claim$/.test(e.tool) && (state.active.size>=3 || [...state.active.values()].some(c=>c.team==='development')))
       throw Error('Finish the current group before claiming more tasks.')
     if (e.tool === 'subagent' && e.input?.agent) {
       const turn = state
@@ -268,14 +330,16 @@ export default { id: 'velvet-team', async setup(ctx) {
           || (turn.peers.size>1 && [...turn.active.keys()].some(k=>turn.peers.has(k)))))
         throw Error('Use velvet_parallel once for independent claims. Serialize conflicting work before claiming.')
       const role=turn?.active.size===1 && turn.active.values().next().value
-      if (role?.team==='development' && role.role==='reviewer')
-        e.input={...e.input,prompt:[role.goal, 'Review against this goal and the original project API. Give a reproducible case for each blocking defect. Separate optional hardening and out-of-scope scenarios. No edits.',e.input.prompt].join('\\n')}
-      if (role?.team==='development' && role.role==='reviewer' && (e.input.agent!=='explore' || e.input.sessionID))
-        throw Error('Use a fresh explore session for independent review.')
+      if (role?.team==='development' && role.role==='reviewer') {
+        const prior=role.child || turn.threads.get(role.task+'/reviewer')
+        if (e.input.agent!=='explore' || (e.input.sessionID && e.input.sessionID!==prior))
+          throw Error('Use Explore without a session ID. Velvet selects this task’s independent reviewer.')
+        e.input={...e.input,...(prior?{sessionID:prior}:{}),prompt:[role.goal,role.lesson || '', 'Review current code afresh. Recheck previous findings. Separate optional improvements. No edits.',e.input.prompt].join('\n')}
+      }
       if (role?.team==='development' && role.role==='engineer')
         throw Error('Use velvet_implement for authorized implementation, or block on actual restrictions.')
       const child = turn && [...turn.active.values()].find(c=>c.child===e.input.sessionID && c.child)
-      const goal = child?.goal || (!e.input.sessionID && turn?.active.size===1
+      const goal = child?.goal || (turn?.active.size===1
         ? turn.active.values().next().value.goal : e.input.description)
       const model = turn?.models.get('@'+goal) || (!child && (turn?.models.get(e.input.agent) || turn?.models.get('model')))
       if (model) e.input = {...e.input, model}
@@ -305,32 +369,38 @@ export default { id: 'velvet-team', async setup(ctx) {
       if (e.tool==='shell' && /\b(?:\w*test\w*|vitest|jest|mocha|rspec|check)\b/i.test(e.input.command))
         job.green=e.result?.metadata?.exit===0 && !/Ran 0 tests|no tests (?:ran|found|collected)/i.test(JSON.stringify(e.result.content))
     }
-    if (e.tool==='subagent' && !e.input?.sessionID && turn.active.size===1) {
+    if (e.tool==='subagent' && turn.active.size===1 && (!e.input?.sessionID || turn.active.values().next().value.team==='development')) {
       const claim = turn.active.values().next().value
       claim.started = true
-      claim.child = e.result?.output?.sessionID || e.result?.metadata?.sessionID
+      claim.child = e.result?.output?.sessionID || e.result?.metadata?.sessionID || e.input.sessionID
     }
     const tool = e.tool.replace(/^.*velvet[._]/,'')
     if (tool === e.tool || !/^velvet[._]/.test(e.tool)) return
     const key = e.input?.task || e.input?.key, value = resultOf(e.result)
     if (tool === 'plan' && Array.isArray(value)) {
       turn.planned = true
+      for (const id of value) turn.plans.add(id)
       if (turn.parallel) e.input.tasks.forEach((t,i)=>{
         if (!t.after?.length && (t.role==='reviewer' || t.team==='reviewer')) turn.peers.add(value[i])
       })
     }
     if (!/^[a-f0-9]{12}$/.test(key) || value == null) return
+    if (tool==='decide' && value==='ready' && turn.plans.has(key)) turn.ready.add(key)
     if (tool === 'claim' && value?.lease) {
-      turn.active.set(key,{task:key,goal:value.goal,prompt:value.prompt,lease:value.lease,role:value.role,team:value.team})
+      turn.active.set(key,{task:key,goal:value.goal,lesson:value.lesson,prompt:value.prompt,lease:value.lease,role:value.role,team:value.team})
       turn.ready.delete(key)
     }
     if (tool === 'report' && turn.active.has(key) && ['ready','done','paused'].includes(value?.status || value)) {
-      workers.delete(turn.active.get(key)?.child)
+      const old=turn.active.get(key)
+      if (old.team==='development' && old.child && (value.status || value)==='ready')
+        turn.threads.set(key+'/'+old.role,old.child)
+      workers.delete(old.child)
       turn.active.delete(key)
       turn.peers.delete(key)
       if ((value.status || value) === 'ready') turn.ready.add(key)
     }
     if (tool === 'decide' && ['pause','cancel'].includes(e.input.action) && ['paused','cancelled'].includes(value)) {
+      turn.active.get(key)?.submit?.()
       workers.delete(turn.active.get(key)?.child)
       turn.active.delete(key)
       turn.peers.delete(key)
@@ -340,19 +410,24 @@ export default { id: 'velvet-team', async setup(ctx) {
   })
   await ctx.session.hook('experimental.idle', async ({sessionID,background}) => {
     const turn = turns.get(sessionID)
-    if (!turn || background.length || turn.halted) return
+    if (!turn || background.length || turn.halted || turn.checking) return
     const pending = [...turn.active].filter(([,c])=>c.team==='development' || c.child)
-    if ((!turn.ready.size && !pending.length) || turn.reminders >= 3) { turns.delete(sessionID); return }
-    if (ctx.session.get) {
-      const session=await ctx.session.get({sessionID})
-      if (turns.get(sessionID)!==turn || (session.outcome && session.outcome!=='succeeded')) return
-    }
-    turn.reminders++
-    await ctx.session.synthetic({sessionID,delivery:'queue',resume:true,
-      description:'Velvet · Check remaining steps',
-      text:'Finish previously authorized steps only. Ready to claim '+JSON.stringify([...turn.ready])+
-        '. Already claimed (do not reclaim): '+JSON.stringify(pending.map(([task,c])=>({task,role:c.role,edited:c.edited})))+
-        '. Report using lease=current. Respect stops and actual denials, block if needed. Never approve or create work. '+devGuide})
+    if (!turn.ready.size && !pending.length) { turns.delete(sessionID); return }
+    const stage=()=>JSON.stringify([[...turn.ready], [...turn.active].map(([id,c])=>[id,c.lease,c.edited,c.green])])
+    const snapshot=stage()
+    if (turn.stage!==snapshot) { turn.stage=snapshot; turn.reminders=0 }
+    if (turn.reminders>=3) return
+    turn.checking=true
+    try {
+      const session=await ctx.session.get?.({sessionID})
+      if (turns.get(sessionID)!==turn || turn.halted || stage()!==snapshot || (session?.outcome && session.outcome!=='succeeded')) return
+      turn.reminders++
+      await ctx.session.synthetic({sessionID,delivery:'queue',resume:true,
+        description:'Velvet · Check remaining steps',
+        text:'Finish previously authorized steps only. Ready to claim '+JSON.stringify([...turn.ready])+
+          '. Already claimed (do not reclaim): '+JSON.stringify(pending.map(([task,c])=>({task,role:c.role,edited:c.edited})))+
+          '. Report using lease=current. Respect stops and actual denials, block if needed. Never approve or create work. Finish the active role before starting dependent work.'})
+    } finally { turn.checking=false }
   })
   await ctx.command.transform(editor => editor.add({name:'velvet-agents',
     description:'Show this conversation’s OpenCode team on any paired client',

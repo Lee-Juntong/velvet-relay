@@ -1,26 +1,26 @@
-# Velvet Relay development guide · 0.10.0
+# Velvet Relay development guide · 0.11.0
 
 Reviewed on 2026-12-18 against [AutoByteus](https://autobyteus.com/), the [sampled workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7) and [OpenCode project configuration](https://opencode.ai/docs/config/). [中文交接摘要](docs/CHAT_SUMMARY.md)
 
 ## Feature comparison
 
-Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last four rows track Velvet-specific requirements.
+Verified covers the specific workflow in the evidence column. Partial means there is a functioning subset. Untested means there is an implementation without a live check of that environment. Missing means no equivalent is shipped. The last five rows track Velvet-specific requirements.
 
 | Capability | Implementation and owner | Status | Evidence | Limit or next check |
 | --- | --- | --- | --- | --- |
 | Delegate a goal to specialists | OpenCode parent and native children, Velvet MCP plan and claim | Verified | test_mcp_in_session_lifecycle | Multi-agent delegation depends on model and permissions |
 | Task dependencies, approval, review and rework | board.py transitions and leases | Verified | test_dependencies_revision_and_recovery | Recover lost leases manually |
 | Software design through delivery | teams.py full route, OpenCode native tools | Partial | test_high_risk_and_stale_lease | Short routes skip some review, delivery needs project-specific checks |
-| Product, content and marketing teams | teams.py roles and imported packages | Partial | test_routes | No identical roster or per-team applications |
+| Product, content and marketing teams | teams.py roles and imported packages | Partial | test_routes | Product to software handoff tested in Docker. No identical roster or per-team applications |
 | Cross-team task handoff | board.py organization edges | Verified | test_org | Configure allowed routes first |
 | Branching workflows | teams.py named destinations | Partial | test_conditional_route | Repeated roles share rules |
-| Feedback and skills | Velvet proposal, approval, next claim | Verified | test_skill_eval_and_approval | Explicit adoption |
-| Compare before and after | worker.py prompt fixtures and scoring | Partial | test_skill_eval_and_approval | No full benchmark UI |
+| Feedback and skills | Versioned lessons, approval, next claim and rollback | Verified | test_learning_cycle | Local operator decides |
+| Compare before and after | OpenCode context pairs and worker.py scoring | Verified | test_gui.cjs | Literal checks and final verdict only |
 | Build and import packages | creator.py and packages.py | Partial | test_package | Selected formats and fields only |
 | Different runtimes per role | worker.py and bridges.py subprocess, HTTP and ACP adapters | Partial | test_http_runtime | Named third-party runtimes need separate end-to-end verification |
 | AutoByteus protocol | bridges.py adapter | Partial | test_autobyteus_protocol | Fixture coverage only |
-| Peer delegation on private networks | node.py authenticated transfers and receipts | Partial | test_phone_and_peer | No file transfer, configure private transport separately |
-| Isolated Docker node | Dockerfile and operator guide | Untested | Dockerfile | Repeat container-to-container test |
+| Peer delegation on private networks | node.py receipts and transfer.py SHA-256 verification | Verified | test_roundtrip | Private transport and manual file selection required |
+| Isolated Docker node | Two nodes on an internal Docker network | Verified | test_docker_peer.py | Same host, separate storage |
 | Remote phone operation | Native pairing plus optional browser board | Partial | test_mobile_session_scope | Check physical devices and official iOS |
 | Video and captions | video.py and local FFmpeg | Partial | test_mp4 | Browser recording needs separate setup |
 | Vertical apps and SDK including Lead Radar and Proofline | No bundled equivalent | Missing | README.md | Requires dedicated product workflows and SDK |
@@ -30,11 +30,19 @@ Verified covers the specific workflow in the evidence column. Partial means ther
 | Parallel native reviewers | OpenCode 2.6 subagent executor plus SQLite lease reservation | Verified | check_parallel.py | Two or three claimed jobs per batch, tested with Explore |
 | Keyword-free dispatch | Project marker and parent step hook | Verified | test_gui.cjs | Coordinator chooses task boundaries, extra model calls possible |
 
+## Feedback and network checks
+
+On OpenCode 2.6.3 with SSS GPT-6.1 Terra, a designer example asked for a prefix listing API. The old answer failed the heading check and the candidate passed. Two temporary sessions were removed. A local approval changed the next MCP claim and rollback restored the original instructions. A blocked reviewer case was refused approval. Keep first visits distinct from delivery checks on a return visit. Tests use the parent model with tools removed. A provider can still charge for each generation.
+
+Run `python test_docker_peer.py` with a Linux Docker daemon. The receiver drops a reply after committing the first request. A second approved attempt recovers the same task. The receiver calculates 3,625 cents from the input CSV and publishes one file. The sender verifies the digest twice. The test removes its own containers, volumes, image and network.
+
 ## Implementation
+
+A plain Chinese request in a project enabled with `velvet enable` ran on TinyDB 4.8.2 (10644a0). The live 404.75-second Windows Desktop recording starts before submission. Baseline 204 tests, then 210 and 216. The same General and Explore IDs each received two prompts. Provider-reported cache reads were nonzero on both final messages. Independent checks covered nested rollback, outer rollback and JSON reopen. No concurrency or storage crash guarantees. Recorded before adding per-card timeline summaries.
 
 On OpenCode 2.6.3 the development route uses a General proposal, native Patch under the parent context, a test command with a successful exit and a fresh Explore review. The host checks the engineering lease before Patch. Report `current` resolves against this turn and task. SQLite rejects expired reports. The test detector recognizes common runner names. The coordinator judges coverage and review findings. Review the diff and test output before deployment.
 
-The Windows check used the installed 2.6.3 server in an isolated profile with CLAUDE.md discovery disabled. One session command in Chinese requested queue repair. All five sessions used SSS GPT-6.1 Terra. The parent made 25 successful tool calls with no additional user input. Explore caught missing initialization before first enqueue. The second implementation raised the suite from four to seven passing tests. The final board state was done. The Desktop video replays those imported sessions. Android footage is from 0.9.0.
+The Windows check used the installed 2.6.3 server in an isolated profile with CLAUDE.md discovery disabled. One session command in Chinese requested queue repair. All five sessions used SSS GPT-6.1 Terra. The parent made 25 successful tool calls with no additional user input. Explore caught missing initialization before first enqueue. The second implementation raised the suite from four to seven passing tests. The final board state was done. The older 0.10.0 Desktop video replays those imported sessions. Android footage is from 0.9.0.
 
 In a separate check just one of twelve contenders claimed a job. Recovery issued a fresh token and rejected stale and repeated acknowledgements. A repeated enqueue key created another row. The sample guarantees neither key deduplication nor exactly-once external effects. Earlier runs stalled on guessed permissions, patch context mismatch or the revision limit. The final run demonstrates one successful case. A model can still stop prematurely.
 
@@ -46,11 +54,9 @@ In a separate check just one of twelve contenders claimed a job. Recovery issued
 
 ## Project automation and recorded checks
 
-The 2.6 plugin reads the same canonical directory hash as project.py under the user's home directory. Existing card selections opt in on upgrade. The parent receives instructions on the first step. Native children skip automatic dispatch. Named choices remain available and optional. A question about free shipping used no tools. A receipt with two calculations and no keyword or model hint used two Terra children with 3,866 ms shared busy time. Task decomposition depends on the model. Each batch has deterministic launch and lease checks.
+The project marker enables native delegation in trusted folders. In 0.9.0 the desktop and Android clients shared one session. Three reviewers selected on Android overlapped for 3.797 seconds. The emulator exited and reconnected. See the earlier release for the recording.
 
-Windows Desktop 2.6.3 and official Android 0.9.11 on API 35 shared one parent. A natural request asked for three calculations and model choices. Android answered the native questions. The session exports matched each child's title and assistant model. Terra checked the subtotal, Sol the discount and Astra the shipping rule. The first run started within 126 ms with 3,797 ms overlap. An independent repeat started within 89 ms with 4,359 ms overlap. Both emulators exited during execution. The video uses only the first conversation and shows the recovered summary after reconnecting. The two clients can refresh at different times.
-
-The separate Desktop case used cents and two deliberate defects in a disposable module. Two reviewers identified flooring and a pre-discount shipping check. The parent wrote three failing Node tests but inferred a write restriction without attempting the implementation patch. Codex changed the implementation locally to round subtotal × 4 / 5 and charge 800 cents below 24,000 discounted cents. Three suites of assertions passed. Two more reviewers verified the boundaries. A third pair compared thresholds of 240 and 230 yuan on 100 orders each at 287.49, 287.50, 294 and 300. Shipping revenue fell from 2,400 to 800 yuan. Net profit cannot be inferred. The coordinator retried one miscopied lease after a reminder. The release adds a matching-claim check before submission. The three pairs overlapped by 24,098 ms, 24,481 ms and 32,180 ms respectively.
+In 0.11.0 an approved task in this plan can resume even before its first claim. The idle hook counts consecutive stalls with unchanged task, lease, edit and test state. Forward progress restores the retry budget. Concurrent idle events share one check. New user input, background work and permission refusals suppress resumption. The idle hook issues no approvals. Four identical findings from one development role in the last twelve history entries pause the board. Distinct findings can still incur further cost. Service restarts discard in-memory state.
 
 ## Parallel review check
 
@@ -62,11 +68,7 @@ The coordinator still has to identify independent work. Explicit parallel review
 
 Windows OpenCode 2.6.3 service tests used synthetic orders in empty directories. All successful batches received one native result per child and accepted every report. Each row measures the latest start minus the earliest start and the earliest idle minus the latest start. A positive shared interval proves overlapping native sessions. Provider hardware scheduling is outside this measurement.
 
-- First pair with Terra and Sol started 44 ms apart and shared 6,539 ms.
-- First trio with Sol, Terra and Astra started within 83 ms and shared 1,876 ms.
-- Two reviewers inheriting Terra started 44 ms apart and shared 6,937 ms.
-- Release build with Terra and Sol started 97 ms apart and shared 4,667 ms.
-- Release build with Astra, Sol and Terra started within 85 ms and shared 3,154 ms.
+Two native reviewers overlapped for 6,539 ms with Terra and Sol, and 6,937 ms when both inherited Terra. A three-model batch overlapped for 1,876 ms. Release verification measured 4,667 ms for the pair and 3,154 ms for the trio.
 
 An additional unavailable-model test produced one completed Terra review and one paused task. No substitute child started. The live checks used the installed service API. GUI and phone checks below are from earlier releases.
 
@@ -83,6 +85,4 @@ Use a disposable trusted project, OpenCode 2.6.3 and [official Android 0.9.11](h
 
 ## Release checks
 
-In 0.7.1 the Android 0.9.11 picker offered native defaults and three SSS models. Selecting Terra produced an Explore call with the explicit model, a matching child record and a [completed card](docs/mobile-summary.png). The card includes the current plan and the whole conversation roster. Earlier checks in the same parent ran in separate child sessions without overlapping. One report retried after a bad outcome. The MCP schema now enumerates allowed values. The follow-up passed on the first report. Header settings are scoped by session and reset on a new prompt. The UI preserves manual collapse during polling. Desktop uses the native session model fields and was checked with a host fixture in this patch.
-
-Update this table and the human handoff when changing behavior. Run `python -m unittest -v` and `node --test test_gui.cjs`. The documentation test checks release versions, matrix coverage and referenced evidence. Stage the intended files and run `python measure.py PATH_TO_SAMPLE` before publishing. CI caps tracked text at 4,621 lines. Build with `python install.py --build dist/install.py`. Publish only reviewed assets with checksums. Never ship upstream mobile binaries, configuration backups or pairing links.
+Update this table and the human handoff when changing behavior. Run `python -m unittest -v` and `node --test test_gui.cjs`. The documentation test checks release versions, matrix coverage and referenced evidence. Stage the intended files and run `python measure.py PATH_TO_SAMPLE` before publishing. CI caps runtime and build source at 4,621 physical lines, excluding tests, documentation, measurement tools and media. Build with `python install.py --build dist/install.py`. Publish only reviewed assets with checksums. Never ship upstream mobile binaries, configuration backups or pairing links.

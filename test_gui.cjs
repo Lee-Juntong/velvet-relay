@@ -4,8 +4,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 const source = fs.readFileSync('opencode-plugin/gui-experimental.cjs', 'utf8');
-const registrations = [];
-const effects = [];
+const registrations = [], effects = [];
 class Element {
   constructor(tag) { this.tag = tag; this.style = {}; this.children = []; this.attributes = {}; }
   append(...children) { this.children.push(...children); }
@@ -35,37 +34,26 @@ const session = { id: 'one', key: 'server\none', background: [], server: {
 test('scopes children to the native root and separates permission, execution and outcome', () => {
   const model = snapshot(session);
   assert.equal(model.root, 'root');
-  assert.equal(model.rows.length, 4);
-  assert.equal(model.rows[0].agent, 'Coordinator');
-  assert.equal(model.rows.find(x => x.id === 'one').status, 'Finished');
-  assert.equal(model.rows.find(x => x.id === 'two').status, 'Needs permission');
-  assert.equal(model.rows.find(x => x.id === 'two').running, false);
-  assert.equal(model.rows.find(x => x.id === 'three').depth, 2);
-  assert.equal(model.rows.find(x => x.id === 'three').status, 'Failed');
-  assert.equal(model.rows.find(x => x.id === 'one').current, true);
+  const [root,one,two,three]=['root','one','two','three'].map(id=>model.rows.find(x=>x.id===id));
+  assert.deepEqual([model.rows.length,root.agent,one.status,one.current],[4,'Coordinator','Finished',true]);
+  assert.deepEqual([two.status,two.running,three.depth,three.status],['Needs permission',false,2,'Failed']);
 });
 test('idle sessions never claim successful completion', () => {
   assert.equal(snapshot(session).rows[0].status, 'Idle');
 });
-test('permission data may still be loading in the desktop host', () => {
-  const before = session.server.data.session.permission.list;
-  session.server.data.session.permission.list = () => undefined;
-  assert.equal(snapshot(session).rows.find(x => x.id === 'two').status, 'Running');
-  session.server.data.session.permission.list = before;
-});
+const unavailable=()=>undefined
+function partialSession(overrides) {
+  const data={session:{...session.server.data.session,...overrides}}
+  return snapshot({...session,server:{...session.server,data}})
+}
+test('permission data may still be loading in the desktop host', () =>
+  assert.equal(partialSession({permission:{list:unavailable}}).rows.find(x=>x.id==='two').status,'Running'))
 test('reconstructs ancestors and keeps siblings when root lookup has not loaded', () => {
-  const data = session.server.data.session, before = data.root;
-  data.root = () => undefined;
-  assert.equal(snapshot(session).root, 'root');
-  assert.equal(snapshot(session).rows.length, 4);
-  data.root = before;
-});
-test('unrecognized native statuses remain unknown', () => {
-  const data = session.server.data.session, before = data.status;
-  data.status = () => undefined;
-  assert.equal(snapshot(session).rows[0].status, 'Unknown');
-  data.status = before;
-});
+  const model=partialSession({root:unavailable})
+  assert.deepEqual([model.root,model.rows.length],['root',4])
+})
+test('unrecognized native statuses remain unknown', () =>
+  assert.equal(partialSession({status:unavailable}).rows[0].status,'Unknown'))
 test('registers native panel, command and auto-open without another agent runtime', () => {
   const opens = [];
   const ctx = { id: 'velvet-team', app: { version: '2.5.1' },
@@ -93,8 +81,6 @@ test('renders host sessions, opens native tabs and exposes refresh errors', asyn
   session.server.id = 'sidecar';
   let reject = false;
   data.sync = async (id, options) => { assert.equal(id, 'root'); assert.equal(options.children, true); if (reject) throw Error('offline'); };
-  const panel = registrations.find(x => x.kind === 'panel').value;
-  // Register again with the actual navigation stub used by the render closure.
   plugin.setup({ id: 'velvet-team', app: { version: '2.5.1' },
     sessions: { current: () => undefined }, add: (kind, value) => {
       if (kind === 'panel') registrations.push({ kind, value });
@@ -105,14 +91,12 @@ test('renders host sessions, opens native tabs and exposes refresh errors', asyn
   assert.equal(list.children.length, 4);
   assert.match(box.children[2].textContent, /4 sessions/);
   list.children[1].onclick();
-  assert.equal(tabs[0][0].server, 'sidecar');
-  assert.equal(tabs[0][1].focus, true);
-  reject = true;
-  await refresh.onclick();
-  assert.match(error.textContent, /Could not refresh/);
-  reject = false;
-  await refresh.onclick();
-  assert.equal(error.textContent, '');
+  assert.deepEqual([tabs[0][0].server,tabs[0][1].focus],['sidecar',true]);
+  for (const offline of [true,false]) {
+    reject=offline
+    await refresh.onclick()
+    assert.match(error.textContent,offline?/Could not refresh/:/^$/)
+  }
 });
 function host26() {
   const callbacks = {}, queued = [], opens = []
@@ -135,13 +119,10 @@ test('User model choices use native subagent options for this turn only',async()
     return e.input.model
   }
   select('Velvet [model=local/default, explore=other/review#high] check this')
-  assert.equal(call('general'),'local/default')
-  assert.equal(call('explore'),'other/review#high')
-  assert.equal(call('explore','another'),undefined)
-  assert.equal(call('explore',id,'read'),undefined)
+  assert.deepEqual([call('general'),call('explore')],['local/default','other/review#high'])
+  assert.deepEqual([call('explore','another'),call('explore',id,'read')],[undefined,undefined])
   select('Velvet [general=local/code] fix this')
-  assert.equal(call('explore'),undefined)
-  assert.equal(call('general'),'local/code')
+  assert.deepEqual([call('explore'),call('general')],[undefined,'local/code'])
   select('Use Velvet and let me choose')
   assert.equal(call('explore'),undefined)
   const messages=[]
@@ -150,35 +131,38 @@ test('User model choices use native subagent options for this turn only',async()
   select('Other request mentioning Velvet [model=example/unsafe]')
   assert.equal(call('explore'),undefined)
 })
-test('2.6 only wakes a parent with reported ready work, with a finite retry budget', async () => {
-  const {ctx,callbacks:h,queued,id,key,tool} = host26()
+async function idleHost(){
+  const host=host26(), {ctx,id,callbacks:h}=host
+  ctx.session.get=async()=>({outcome:'succeeded'})
   await (await import('./opencode-plugin/index.js')).default.setup(ctx)
-  h.prompt({sessionID:id,prompt:{text:'用Velvet完成验证'}})
+  h.prompt({sessionID:id,prompt:{text:'Velvet fix'}})
+  const idle=(background=[])=>h['experimental.idle']({sessionID:id,background})
+  return {...host,idle}
+}
+test('2.6 only wakes a parent with reported ready work, with a finite retry budget', async () => {
+  const {callbacks:h,queued,id,key,tool,idle}=await idleHost()
   const call={sessionID:id,tool:'velvet_plan',input:{tasks:[{goal:'验证负数'}]}}
   h['execute.before'](call)
   assert.equal(call.input.tasks[0].coordinator,id)
-  const idle=(background=[])=>h['experimental.idle']({sessionID:id,background})
   tool('claim',{lease:'private'})
   tool('report',{status:'ready'})
   await idle([{kind:'subagent'}])
   await h['experimental.idle']({sessionID:'other',background:[]})
   assert.equal(queued.length,0)
   for(let i=0;i<5;i++) await idle()
-  assert.equal(queued.length,3)
-  assert.equal(queued[0].sessionID,id)
+  assert.deepEqual([queued.length,queued[0].sessionID],[3,id])
   assert.ok(queued[0].text.includes(key))
   assert.ok(!queued[0].text.includes('private'))
 })
 test('2.6 completed, paused, cancelled, plan-only and superseded turns stay idle', async () => {
-  const {ctx,callbacks:h,queued,id,key,tool} = host26()
-  await (await import('./opencode-plugin/index.js')).default.setup(ctx)
+  const {callbacks:h,queued,id,key,tool,idle}=await idleHost()
   for(const action of ['done','paused','pause','cancel','plan','stop','unclaimed']) {
     h.prompt({sessionID:id,prompt:{text:'Use Velvet'}})
     if(action!=='unclaimed' && action!=='plan') tool('claim',{lease:'a'})
     if(action!=='plan') tool('report',{status:['done','paused'].includes(action)?action:'ready'})
     if(['pause','cancel'].includes(action)) tool('decide','paused',{key,action})
     if(action==='stop') h.prompt({sessionID:id,prompt:{text:'Stop'}})
-    await h['experimental.idle']({sessionID:id,background:[]})
+    await idle()
   }
   assert.deepEqual(queued,[])
 })
@@ -196,15 +180,12 @@ test('2.6 Team tab tracks only native relatives on the same server and opens a c
   vm.runInNewContext(fs.readFileSync('opencode-plugin/gui/init.js','utf8'),host)
   host.module.exports({GetService:n=>services[n],AddCommand:c=>{command=c},AddPanel:p=>{panel=p}})
   changed()
-  assert.equal(opened,1)
-  assert.equal(panel.mobile.kind,'tab')
-  assert.equal(command.slash.name,'velvet-team')
+  assert.deepEqual([opened,panel.mobile.kind,command.slash.name],[1,'tab','velvet-team'])
   const box=panel.render({Memo:(_k,_v,f)=>f()},{sessionId:'r',placement:'mobile'})
   assert.match(box.kids[2],/3 sessions.*2 running.*1 waiting/)
   assert.match(box.kids[4].props.label,/Needs input/)
   box.kids[4].props.onPress()
-  assert.equal(tab.sessionId,'a')
-  assert.equal(tab.server,'local')
+  assert.deepEqual([tab.sessionId,tab.server],['a','local'])
 })
 test('paired client snapshot excludes unrelated sessions and private identifiers',async()=>{
   const {ctx,callbacks:h,queued,id}=host26()
@@ -226,28 +207,25 @@ test('Mobile card handles delayed reads, visibility, stale responses and final r
   const parent={postMessage:m=>messages.push(m)}
   const ctx={parent,document,addEventListener:on,setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},
     clearTimeout:id=>timers.delete(id),IntersectionObserver:class{observe(){} constructor(fn){observe=fn}}}
-  const fire=ms=>{
-    const [id,{fn}]=[...timers].find(([,x])=>x.ms===ms)
-    timers.delete(id)
-    fn()
+  function fire(...delays){
+    for(const ms of delays) {
+      const [id,{fn}]=[...timers].find(([,x])=>x.ms===ms)
+      timers.delete(id); fn()
+    }
   }
   vm.runInNewContext(fs.readFileSync('team.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
   const emit=(data,source=parent)=>listeners.message({source,data:{jsonrpc:'2.0',...data}})
   const start=ch=>({method:'ui/notifications/tool-result',params:{_meta:{velvetTeam:'ui://velvet/team/'+ch.repeat(32)}}})
   assert.equal(messages[0].method,'ui/initialize')
   emit({id:1,result:{}})
-  emit(start('a'),{})
-  emit(start('z'))
+  emit(start('a'),{}); emit(start('z'))
   assert.equal(timers.size,0)
-  emit(start('a'))
-  fire(0)
+  emit(start('a')); fire(0)
   const old=messages.at(-1).id
-  fire(9000)
-  fire(3000)
+  fire(9000,3000)
   emit({id:messages.at(-1).id,error:{}})
   fire(10000)
-  emit(start('b'))
-  fire(0)
+  emit(start('b')); fire(0)
   const read=messages.at(-1)
   const data={zh:true,summary:'已完成 1/1 项',members:[{role:'explore',title:'核对',state:'Active',model:'local/test'}],tasks:[{title:'核对金额',state:'Done',result:'金额一致'}]}
   const answer=(id,finished)=>emit({id,result:{contents:[{text:JSON.stringify({...data,finished})}]}})
@@ -269,6 +247,98 @@ test('Mobile card handles delayed reads, visibility, stale responses and final r
   assert.equal(timers.size,0)
 })
 
+async function learningHost(){
+  const {ctx,id,key,callbacks:h}=host26(), controller=new AbortController()
+  const model={providerID:'local',modelID:'writer'}, created=[], prompts=[], removed=[], calls=[]
+  const cases=['alpha','beta'].map(goal=>({goal,contains:['expected']}))
+  const input={agent:'writer',feedback:'Include the cause',cases}
+  const plan={proposal:key,lesson:input.feedback,trials:cases.map(({goal})=>({before:'old '+goal,after:'new '+goal}))}
+  const score={cases,before:0,after:2,eligible:true}
+  const tools=[['learn',plan],['compare',score],['decide',null]].map(([name,result])=>({
+    id:'velvet_'+name,execute:async(args,context)=>{
+      assert.equal(context.sessionID,id)
+      calls.push([name,args])
+      return {content:[{type:'text',text:JSON.stringify(result)}]}
+    }}))
+  ctx.tool.list=async()=>tools
+  ctx.session.get=async()=>({model})
+  ctx.session.create=async opts=>{
+    assert.deepEqual([opts.parentID,opts.model],[id,model])
+    const trial='trial-'+created.length
+    created.push(trial)
+    return {id:trial}
+  }
+  const visible=(hook,sessionID)=>{
+    const tools={patch:{},shell:{},read:{},subagent:{},velvet_improve:{},velvet_learn:{},velvet_compare:{}}
+    h[hook]({sessionID,tools})
+    return Object.keys(tools)
+  }
+  ctx.session.generate=async({sessionID,prompt})=>{
+    prompts.push([sessionID,prompt])
+    for(const hook of ['context','generate']){
+      assert.deepEqual(visible(hook,sessionID),[])
+      assert.ok(visible(hook,id).includes('patch'))
+      assert.ok(visible(hook,'sibling').includes('shell'))
+    }
+    const result={text:'  '+prompt+'\nPASS\n'}
+    return prompts.length%2 ? result : {data:result}
+  }
+  ctx.session.remove=async({sessionID})=>removed.push(sessionID)
+  await (await import('./opencode-plugin/index.js')).default.setup(ctx)
+  const run=()=>h.velvet_improve(input,{sessionID:id,signal:controller.signal})
+  return {ctx,id,key,controller,model,created,prompts,removed,calls,input,score,run,visible,tools}
+}
+test('Feedback uses fresh tool-free sessions per side and submits original paired answers without approval',async()=>{
+  const {id,key,model,created,prompts,removed,calls,input,run,visible}=await learningHost()
+  assert.deepEqual(visible('context',id),['patch','shell','read','subagent','velvet_improve'])
+  const result=JSON.parse((await run()).content)
+  assert.deepEqual([result.model,result.lesson,result.eligible],[model,input.feedback,true])
+  assert.match(result.next,/user.*approve/)
+  assert.equal(created.length,4)
+  assert.deepEqual(prompts.map(([id])=>id),created)
+  assert.deepEqual(prompts.map(([,text])=>text),['old alpha','new alpha','old beta','new beta'])
+  assert.deepEqual(removed,created)
+  const outputs=input.cases.map(({goal})=>({before:'  old '+goal+'\nPASS\n',after:'  new '+goal+'\nPASS\n'}))
+  assert.deepEqual(calls,[['learn',input],['compare',{proposal:key,outputs}]])
+})
+test('Evaluation errors or cancellation clean up the current child, never submit partial evidence',async()=>{
+  for(const [reason,error] of [['empty',/Empty/],['failure',/offline/],['cancel',/cancelled/],['cleanup',/remove failed/]]){
+    const {ctx,created,removed,calls,run,controller,visible}=await learningHost()
+    const {generate,remove}=ctx.session
+    ctx.session.generate=async opts=>{
+      const reply=await generate(opts)
+      if(created.length<3) return reply
+      if(reason==='failure') throw Error('offline')
+      if(reason==='cancel') controller.abort()
+      return reason==='empty'?{text:''}:reply
+    }
+    if(reason==='cleanup') ctx.session.remove=async opts=>{
+      await remove(opts)
+      if(removed.length===3) throw Error('remove failed')
+    }
+    await assert.rejects(run(),error)
+    assert.deepEqual(removed,['trial-0','trial-1','trial-2'])
+    assert.deepEqual(created,removed)
+    assert.deepEqual(calls.map(([name])=>name),['learn'])
+    for(const child of created) assert.ok(visible('generate',child).includes('read'))
+  }
+})
+test('Child callers, missing model, invalid child IDs and failed checks cannot activate a lesson',async()=>{
+  for(const mode of ['child','no model','parent reused','missing id','missing learn']){
+    const {ctx,id,model,run,removed,prompts,tools}=await learningHost()
+    if(mode==='child') ctx.session.get=async()=>({parentID:'root',model})
+    if(mode==='no model') ctx.session.get=async()=>({})
+    if(mode==='missing learn') tools.shift()
+    ctx.session.create=async()=>mode==='parent reused'?{id}:{}
+    await assert.rejects(run(),/parent|evaluation context|unavailable/)
+    assert.deepEqual([prompts,removed],[[],[]])
+  }
+  const {score,run,calls}=await learningHost()
+  Object.assign(score,{after:0,eligible:false})
+  assert.match(JSON.parse((await run()).content).next,/Do not activate/)
+  assert.deepEqual(calls.map(([name])=>name),['learn','compare'])
+})
+
 async function batchHost(text='Velvet parallel reviews') {
   const {ctx,callbacks:h,id,tool}=host26(), launches=[], controller=new AbortController()
   const jobs=['aaaaaaaaaaaa','bbbbbbbbbbbb','cccccccccccc'].map((task,i)=>({task,agent:'explore',prompt:'Review '+i}))
@@ -281,8 +351,7 @@ async function batchHost(text='Velvet parallel reviews') {
   ctx.tool.list=async()=>[reserve,native]
   await (await import('./opencode-plugin/index.js')).default.setup(ctx)
   h.prompt({sessionID:id,prompt:{text}})
-  claim(0)
-  claim(1)
+  claim(0); claim(1)
   const run=(batch=jobs.slice(0,2))=>h.velvet_parallel({jobs:batch},{sessionID:id,signal:controller.signal})
   return {h,id,tool,jobs,claim,launches,run,native,reserve,controller}
 }
@@ -311,8 +380,7 @@ test('Reject incomplete, conflicting, duplicate and cancelled work before launch
   const {h,id,tool,run,jobs,launches,controller}=await batchHost()
   assert.throws(()=>h['execute.before']({sessionID:id,tool:'subagent',input:{agent:'explore'}}),/velvet_parallel/)
   await assert.rejects(run([jobs[0],jobs[0]]),/distinct/)
-  await assert.rejects(run(jobs),/Claim/)
-  await assert.rejects(run([...jobs,jobs[0]]),/Claim/)
+  for (const batch of [jobs,[...jobs,jobs[0]]]) await assert.rejects(run(batch),/Claim/)
   await assert.rejects(run(jobs.slice(0,2).map((j,i)=>({...j,agent:'general',writes:[i?'src/a.js':'Src\\A.js']}))),/Conflicting/)
   tool('decide','cancelled',{key:jobs[1].task,action:'cancel'})
   await assert.rejects(run(),/Claim/)
@@ -404,14 +472,16 @@ test('A copied lease from the wrong task cannot be reported',async()=>{
   assert.doesNotThrow(()=>h['execute.before'](e))
 })
 test('Development requires a current claim, native edit, actual suite and independent review',async()=>{
-  const {ctx,id,callbacks:h,key,tool}=host26(), signal=new AbortController().signal
+  const {ctx,id,callbacks:h,key,tool}=host26(), signal=new AbortController().signal, designs=[]
   ctx.location={directory:'.'}
   let current=false, edits=0, outcome='failed', deny=false
   const patchText='*** Begin Patch\n*** Add File: test.js\n+ok\n*** End Patch'
   ctx.tool.list=async()=>[
-    {id:'subagent',execute:async(_,c)=>{
-      await c.progress({sessionID:'design'})
-      await h.velvet_propose_patch({patchText},{sessionID:'design'})
+    {id:'subagent',execute:async(input,c)=>{
+      designs.push([input.agent,input.sessionID])
+      const sessionID=input.sessionID || 'design'+designs.length
+      await c.progress({sessionID})
+      await h.velvet_propose_patch({patchText},{sessionID})
       return {}
     }},
     {id:'velvet_check_lease',execute:async()=>({output:current})},
@@ -421,7 +491,7 @@ test('Development requires a current claim, native edit, actual suite and indepe
   await (await import('./opencode-plugin/index.js')).default.setup(ctx)
   h.prompt({sessionID:id,prompt:{text:'Velvet fix'}})
   h.context({sessionID:id,tools:{patch:{},subagent:{}}})
-  const claim=role=>tool('claim',{lease:'secret',role,team:'development',prompt:'Fix'})
+  const claim=(role,task=key)=>tool('claim',{lease:'secret',role,team:'development',goal:'Same title',prompt:'Fix'},{task})
   const apply=()=>h.velvet_implement({constraints:'Fix'},{sessionID:id,signal})
   const pass=()=>h['execute.before']({sessionID:id,tool:'velvet_report',input:{task:key,lease:'current',outcome:'pass'}})
   await assert.rejects(apply(),/active/)
@@ -434,17 +504,57 @@ test('Development requires a current claim, native edit, actual suite and indepe
   await assert.rejects(apply(),/active/)
   claim('engineer')
   assert.equal((await apply()).output,undefined)
+  const design='design'+designs.length
   assert.equal(edits,1)
   pass()
+  tool('report','ready')
   claim('validator')
   const shell=command=>h['execute.after']({sessionID:id,tool:'shell',input:{command},status:'completed',result:{metadata:{exit:0}}})
   shell('pwd')
   assert.throws(pass,/suite/)
   shell('python -m unittest')
   pass()
+  tool('report','ready')
   claim('reviewer')
-  h['execute.after']({sessionID:id,tool:'subagent',input:{agent:'explore'},status:'completed',result:{output:{sessionID:'review'}}})
+  const review=()=>({sessionID:id,tool:'subagent',input:{agent:'explore',prompt:'Review'}})
+  const first=review()
+  h['execute.before'](first)
+  assert.equal(first.input.sessionID,undefined)
+  h['execute.after']({...first,status:'completed',result:{output:{sessionID:'review'}}})
   await assert.rejects(pass(),/Wait/)
   outcome='succeeded'
   await pass()
+  for (const task of [key,'000000000001']) {
+    tool('report','ready')
+    claim('engineer',task)
+    await apply()
+    assert.deepEqual(designs.at(-1),['general',task===key?design:undefined])
+    tool('report','ready',{task})
+    claim('reviewer',task)
+    const next=review()
+    h['execute.before'](next)
+    assert.equal(next.input.sessionID,task===key?'review':undefined)
+    assert.throws(()=>h['execute.before']({...next,input:{...next.input,sessionID:design}}),/Explore/)
+  }
+})
+test('A new stage can resume after prior stalls, overlapping idle events queue once',async()=>{
+  const {ctx,id,key,callbacks:h,queued,tool,idle}=await idleHost()
+  tool('plan',[key],{tasks:[{team:'development'}]})
+  tool('decide','ready',{key,action:'approve'})
+  await Promise.all([idle(),idle()])
+  assert.equal(queued.length,1)
+  for (let i=0;i<5;i++) await idle()
+  assert.equal(queued.length,3)
+  for (const role of ['engineer','validator','reviewer','engineer']) {
+    tool('claim',{role,team:'development',lease:'private-'+role})
+    await idle()
+    tool('report',{status:'ready'})
+    await idle()
+  }
+  assert.equal(queued.length,11)
+  assert.doesNotMatch(JSON.stringify(queued),/private-/)
+  const pending=idle()
+  h.prompt({sessionID:id,prompt:{text:'Stop'}})
+  await pending
+  assert.equal(queued.length,11)
 })

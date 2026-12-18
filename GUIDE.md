@@ -8,21 +8,7 @@ Run `python install.py` in the checkout and `opencode reload` to load Velvet. Ve
 
 OpenCode records approval when the user directly asks it to complete the task. Ask it to plan only when you want tasks to remain pending. For the optional dashboard workflow, run `python relay.py serve` in a second terminal. The separate watcher and CLI worker remain available for background execution and remote synchronization. Each model step may incur provider costs.
 
-For a one-step test in PowerShell, run
-
-```powershell
-$id = python relay.py new writer "Write a one-line description of this project"
-python relay.py show $id
-python relay.py approve $id
-python relay.py step $id
-python relay.py show $id
-```
-
-The global installer handles other projects. OpenCode 1 uses a different configuration layout. See [the MCP reference](https://opencode.ai/docs/mcp-servers/).
-
-## Automatic delegation
-
-On 2.6 the trusted project selected by `velvet mobile choose` also gets automatic delegation, including folders selected before upgrading. Check with `velvet mobile status` and opt out with `velvet mobile disable` in that folder. Reload after changing settings. The host model decides whether work is independent. Ask to work alone or request a plan only if you do not want execution. A batch can incur up to three additional concurrent model calls. Ordinary prompts in other projects do not receive the automatic instructions.
+Use `velvet enable` for prefix-free requests in this folder or `velvet disable` for explicit requests. The override persists independently of mobile cards.
 
 ## Native model selection
 
@@ -59,6 +45,16 @@ The console commands in the table follow `python relay.py`. Reports and file pat
 
 Evaluations execute real agent calls and can modify files. Use trusted prompts, a disposable workspace and comparable conditions. The simple text checks can reward an echoed requirement. They do not establish general quality.
 
+### Compare role instructions
+
+For durable feedback, ask OpenCode to compare a rule on a small self-contained example. In an explicit session try `/velvet Teach designer to open with “Design brief”. Compare on a prefix lookup API.` The native `velvet_improve` tool uses two fresh sessions per example, the same parent model and no tools. It saves the outputs locally. A failed or interrupted evaluation leaves the rule inactive.
+
+1. Inspect `velvet lessons designer` and compare both answers. Checks match literal, case-sensitive strings anywhere in the evidence. The final verdict BLOCK, FAIL or REVISE disqualifies an answer. Read the original text to verify placement or meaning.
+2. If every candidate case passes and the rule looks useful, run `velvet approve ID` in the project. Even a tie can qualify. Otherwise use `velvet cancel ID`. MCP approval is limited to ordinary local tasks.
+3. The next claim uses the rule. Use `velvet rollback ID` to restore the prior lesson. A newer edit to the same lesson prevents rollback.
+
+For reproducible cases use `velvet learn writer "Begin with Welcome" examples/cases.json`, then `velvet eval writer examples/cases.json ID` with the same cases. This uses the configured worker and its permissions. The older `feedback` and package import commands stage manual edits without the comparison gate. Review those separately.
+
 ## Runtimes and media
 
 Copy [examples/config.json](examples/config.json) to `.velvet/config.json` for optional adapters. Assign an agent a runtime by adding `"runtime": "ollama"` to its entry in a package. OpenCode roles also accept `model` and `agent`. HTTP adapters use OpenAI-compatible chat completions with an optional `key_env` and provide text only. Set the loaded model name for Ollama, LM Studio, self-hosted or cloud services.
@@ -88,7 +84,7 @@ The renderer preserves aspect ratio, letterboxes to 720p, discards original clip
 
 ### Official OpenCode Mobile
 
-Use the [project picker](README.md#choose-a-project-once) in the exact folder where OpenCode starts Velvet. Pair with your computer through OpenCode. Keep it online. A new Velvet plan displays a read-only card in supporting clients. Use ordinary chat for approvals. The optional `/velvet-agents` snapshot uses a model turn. Reading the inline card uses no extra model call.
+Use the [project picker](README.md#choose-a-project-once) in the exact folder where OpenCode starts Velvet. Pair with your computer through OpenCode. Keep it online. A new Velvet plan displays a read-only card in supporting clients. Use ordinary chat for local task approvals. Package changes and peer jobs need a local operator. The optional `/velvet-agents` snapshot uses a model turn. Reading the inline card uses no extra model call.
 
 The per-user opt-in sits under `~/.local/share/velvet-relay/projects`, indexed by the resolved project path. Enable sets `experimental.mcp_apps` in the project's `.opencode/opencode.jsonc` or existing `.opencode/opencode.json`. Keep the local file private. Disable restores the original bytes or removes the file Velvet created when the installed bytes still match. Pre-enabled settings and subsequent edits are left alone. A changed file can therefore keep MCP Apps enabled for other tools. Backups in the user directory can include secrets. Use disable before moving a project or uninstalling. Status reports Velvet's opt-in. Host policy or a cached server can still prevent cards from rendering. Reload after changes.
 
@@ -102,10 +98,15 @@ A card includes task goals, latest report summaries and native family labels. Th
 
 The dashboard is a mobile web client. The default listener is loopback. Use a private HTTPS reverse proxy over your VPN and set `VELVET_URL` to its origin before starting `serve`. Install `qrcode` in the same Python environment for an optional terminal QR. Open the link or scan it on a trusted device. Use **Pair node** to paste other operator links into the same dashboard. The switcher stores those keys per browser origin. **Forget** clears the current entry in that origin. Restart with fresh keys to revoke access.
 
+### Send files between nodes
+
 To delegate to another machine, set a random `VELVET_PEER` on the receiving server. Use at least 32 random bytes, for example from `python -c "import secrets; print(secrets.token_urlsafe(32))"`. Put the same secret in the sender's `VELVET_LAB_KEY` environment variable and configure the lab origin as in the example. Keep secrets outside Git. Restart the receiver with its separate, automatically generated operator key.
 
 * `python relay.py send lab writer "Draft the summary"` sends the stated goal immediately. The remote operator reviews it before execution. The phone form works the same way.
-* velvet_delegate stages a peer request for outbound approval. After approval, `dispatch ID` or the watcher sends it. `sync ID` or the watcher retrieves reports using a task receipt. Only goals and reports travel, so arrange file sharing separately. Check the receiver before retrying an interrupted send.
+* Use the same project folder for staging and dispatch. Run `velvet delegate lab analyst "Calculate totals" jobs.csv` or ask OpenCode to use `velvet_delegate` with those files. Check the goal, filenames and digests with `velvet show ID`, then run `velvet approve ID` and `velvet dispatch ID` on the sender. A changed file fails validation.
+* On the receiver inspect the pending task with `velvet show REMOTE_ID`. Review the untrusted inputs under `transfers/REMOTE_ID/inbox` in the board directory. Approve locally before work. Run `velvet publish REMOTE_ID result.txt` to snapshot the selected results. Only completed tasks return published files. History travels with status updates, so keep secrets out of reports.
+* On the sender run `velvet sync ID`. Results land in `transfers/ID/results`. The watcher can dispatch and poll automatically. Run sync manually if publication happened after completion. An interrupted send can be approved and dispatched again with the same ID. Both nodes should run 0.11.0 for retry deduplication and file support.
+* Choose up to eight project-relative files totaling 512 KiB per direction. Use distinct basenames. Links and private board files are refused. SHA-256 checks detect changed bytes. Use trusted private transport and inspect the contents before opening files.
 * To run a separate node locally, use `docker build -t velvet-relay .` then `docker run --rm -p 127.0.0.1:7800:7799 -v velvet-data:/data -e VELVET_PEER -e VELVET_URL=http://127.0.0.1:7800 velvet-relay`. This starts the board only. For workers use a second container with the same volume and a configured HTTP adapter or an image extended with your CLI. Pass `watch` as its command.
 
 ## Trust boundaries
@@ -118,8 +119,8 @@ The MCP approval tool can approve a task that the user has directly asked this s
 
 The 2.6 panel uses the native GUI manifest, Sessions, Tabs and Layout APIs. Its narrow Team tab was tested by resizing OpenCode Desktop 2.6.3. The installer keeps the legacy GUI export for a detected 2.5.1 CLI. Use matching CLI and Desktop versions. Restart the service after an upgrade if the host has cached the old export. Desktop asks for trust when the plugin content changes. The GUI now lives in a separate directory and unchanged files are preserved. Migration or a GUI change can still require confirmation. Check the source before enabling it.
 
-Use `role` for one agent or `team` for a workflow. Conflicting role and team names fail before the plan commits. The default article workflow rejects recognizable source edits. This heuristic cannot classify every prompt. MCP `report` now returns a structured status, goal and completion flag, plus the next role when ready. The 2.6 server hook can queue up to three reminders in a Velvet turn for a claimed step reported ready. No automatic approvals are issued by this hook. It defers while native work is active and resets on a new prompt. No reminder is guaranteed after an interruption or service restart.
+Use `role` for one agent or `team` for a workflow. Conflicting role and team names fail before the plan commits. The default article workflow rejects recognizable source edits. This heuristic cannot classify every prompt. MCP `report` now returns a structured status, goal and completion flag, plus the next role when ready. The 2.6 server hook can queue up to three reminders per unchanged stage for approved or claimed work. No automatic approvals are issued by this hook. It defers while native work is active and resets on a new prompt. No reminder is guaranteed after an interruption or service restart.
 
 The phone board fetches the most recent 100 non-archived OpenCode sessions in the exact project through the local CLI. It displays only parents linked to board plans and their descendants within that window. The native `/velvet-agents` command walks the current family and sends titles, roles and states to the current model for a summary. Use the board for a model-free view. iOS uses manual Refresh. Distinct top-level conversations remain separate. Use a single parent for related tasks.
 
-The size check compares every tracked text line here, including documentation and tests, with a conservative sample from [AutoByteus workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7). At that revision, 4,489 distinct TypeScript and Vue blobs under 25,000 bytes yielded 462,163 physical lines across the server, core and web trees. [measure.py](measure.py) defines the exact filters. Run it with a local upstream checkout at that revision as the only argument. A partial clone using `--filter=blob:limit=25000 --no-checkout` is sufficient. The script fails if this repository exceeds 1% of that sample. Binary media and installed runtimes are excluded.
+The size check compares tracked runtime and build source here, including installers and plugin templates but excluding tests, documentation and verification tools, with a conservative sample from [AutoByteus workspace](https://github.com/AutoByteus/autobyteus-workspace/tree/3e6de7ad84caf587fcf29b34719fb438c3a8fcc7). At that revision, 4,489 distinct TypeScript and Vue blobs under 25,000 bytes yielded 462,163 physical lines across the server, core and web trees. [measure.py](measure.py) defines the exact filters. Run it with a local upstream checkout at that revision as the only argument. A partial clone using `--filter=blob:limit=25000 --no-checkout` is sufficient. The script fails if this repository exceeds 1% of that sample. Binary media and installed runtimes are excluded.

@@ -24,14 +24,14 @@ ROLES = {
 TEAMS = {
     "software": "designer architect engineer reviewer validator reviewer delivery designer",
     "marketing": "strategist editor analyst strategist",
-    "research": "supervisor researcher supervisor",
+    "research": "supervisor researcher supervisor", "product": "researcher designer analyst designer",
     "article": "researcher writer editor writer",
     "networking": "networker operator networker",
     "video": "producer", "planning": "manager", "packages": "creator",
 }
 DEFAULT = dict(agents={k: dict(prompt=v) for k, v in ROLES.items()},
                teams={k: v.split() for k, v in TEAMS.items()},
-               orgs={"studio": {"research": ["software", "article", "marketing"],
+               orgs={"studio": {"product": ["software", "marketing"], "research": ["software", "article", "marketing"],
                                 "software": ["video", "marketing"], "article": ["marketing"],
                                 "marketing": ["networking", "video"]}}, skills={}, flows={}, conditions={})
 

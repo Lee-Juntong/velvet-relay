@@ -18,7 +18,8 @@ from teams import require
 
 
 TOOLS = {fn.__name__: fn for fn in (db.plan, db.catalog, db.inspect_task, db.handoff,
-                                    db.claim, db.check_lease, db.reserve_batch, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate)}
+                                    db.claim, db.check_lease, db.reserve_batch, db.report, db.decide, db.propose, db.feedback, db.evaluations, node.delegate, node.sync,
+                                    creator.learn, worker.compare, db.learning_history)}
 
 
 VIEW = "ui://velvet/team.html"
@@ -75,13 +76,22 @@ def team_resource(uri):
 
 def tool_schema(fn):
     if fn == db.decide:
-        return dict(name="decide", description="Approve, pause, cancel, or resolve a pending Velvet task or package proposal. Use approve only when the current user request clearly asks you to carry out that work.",
+        return dict(name="decide", description="Approve local tasks, pause tasks or cancel requests. Only operators can approve proposals and peer jobs. Use approve only when the current user request clearly asks you to carry out that work.",
                     inputSchema=dict(type="object", properties={"key": dict(type="string"),
                     "action": dict(type="string", enum=["approve", "pause", "cancel"]),
                     "note": dict(type="string")}, required=["key", "action"], additionalProperties=False))
     params = inspect.signature(fn).parameters
     types = {str: "string", list: "array", dict: "object"}
     props = {name: dict(type=types[p.annotation]) for name, p in params.items()}
+    if fn == node.delegate:
+        props["files"].update(items={"type":"string"}, description="Only explicitly requested project-relative files. Requires operator approval.")
+    if fn == creator.learn:
+        props["cases"].update(items=dict(type="object", required=["goal","contains"], properties={
+            "goal":dict(type="string"), "contains":dict(type="array",items=dict(type="string")),
+            "forbid":dict(type="array",items=dict(type="string"))}))
+    if fn == worker.compare:
+        props["outputs"].update(items=dict(type="object",required=["before","after"],properties={
+            "before":dict(type="string"),"after":dict(type="string")}))
     if fn == db.report:
         props["lease"]["description"] = "In the OpenCode Velvet plugin use current. Outside it supply the original lease."
         props["outcome"]["enum"] = ["pass", "block", "revise", "next"]
@@ -103,7 +113,7 @@ def rpc(msg):
         versions = ["2024-11-05", "2025-03-26", "2025-06-18", "2025-11-25"]
         v = args.get("protocolVersion")
         return dict(protocolVersion=v if v in versions else versions[-1],
-        serverInfo=dict(name="velvet-relay", version="0.10.0"), capabilities=dict(tools={}, resources={}))
+        serverInfo=dict(name="velvet-relay", version="0.11.0"), capabilities=dict(tools={}, resources={}))
     if method == "ping":
         return {}
     if method == "resources/list":
@@ -118,6 +128,12 @@ def rpc(msg):
         try:
             uri = "ui://velvet/team/" + secrets.token_hex(16) if args["name"] == "plan" and project.enabled() else None
             arguments = args.get("arguments", {})
+            if args["name"] == "decide" and arguments.get("action") == "approve":
+                with db.board() as b:
+                    key = arguments["key"]
+                    task = b["tasks"].get(key, {})
+                    require(key not in b["proposals"] and not task.get("destination") and not task.get("receipt"),
+                            "Operator approval required. Review locally and use velvet approve KEY.")
             result = db.create_plan(arguments["tasks"], uri) if uri else TOOLS[args["name"]](**arguments)
             if args["name"] == "claim":
                 root = json.dumps(str(Path.cwd()), ensure_ascii=False)
@@ -175,15 +191,27 @@ def watch():
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     sub = cli.add_subparsers(dest="cmd", required=True)
-    for line in ("start", "mcp", "mobile action directory?", "catalog", "watch", "show task?", "plan file", "split goal", "new team goal",
+    for line in ("start", "mcp", "enable", "disable", "mobile action directory?", "catalog", "watch", "show task?", "plan file", "split goal", "new team goal",
                  "approve key note?", "pause key note?", "cancel key note?", "run task", "step task",
-                 "import path", "feedback agent lesson", "improve agent request file?", "eval agent file key", "results", "serve host? port?",
+                 "learn agent feedback file", "lessons agent?", "rollback key note?", "import path", "feedback agent lesson", "improve agent request file?", "eval agent file key", "results", "serve host? port?",
                  "send peer team goal", "dispatch task", "sync task", "follow task goal team?"):
         name, *fields = line.split()
         parser = sub.add_parser(name)
         for f in fields:
             parser.add_argument(f.rstrip("?"), **({"nargs": "?", "default": ""} if f.endswith("?") else {}))
+    for cmd in ("delegate","publish"):
+        p = sub.add_parser(cmd)
+        for field in (("peer","team","goal") if cmd=="delegate" else ("task",)):
+            p.add_argument(field)
+        p.add_argument("files", nargs="*" if cmd=="delegate" else "+")
     a = cli.parse_args(sys.argv[1:] or ["start"])
+    if a.cmd in ("enable", "disable"):
+        base = project.marker(Path.cwd())
+        on = a.cmd == "enable"
+        project.atomic(base.with_suffix(".auto" if on else ".off"), b"")
+        base.with_suffix(".off" if on else ".auto").unlink(missing_ok=True)
+        print("Automatic delegation", "enabled" if on else "disabled", Path.cwd())
+        return
     actions = {
         "start": lambda: node.serve("127.0.0.1", 7799, watch),
         "dispatch": lambda: node.dispatch(a.task),
@@ -193,6 +221,11 @@ def main():
         "plan": lambda: db.plan(read(a.file)), "split": lambda: worker.split(a.goal),
         "run": lambda: worker.work(a.task), "step": lambda: worker.work(a.task, 1), "watch": watch,
         "import": lambda: db.propose(package(a.path), "Local import"),
+        "learn": lambda: creator.learn(a.agent, a.feedback, read(a.file)),
+        "lessons": lambda: db.learning_history(a.agent),
+        "rollback": lambda: db.rollback(a.key, a.note),
+        "delegate": lambda: node.delegate(a.peer, a.team, a.goal, a.files),
+        "publish": lambda: node.publish(a.task, a.files),
         "feedback": lambda: db.feedback(a.agent, a.lesson),
         "improve": lambda: creator.suggest(a.agent, a.request, read(a.file) if a.file else None),
         "eval": lambda: worker.evaluate(a.agent, read(a.file), a.key), "results": db.evaluations,

@@ -12,7 +12,8 @@ jobs:
         with:
           node-version: '22'
       - run: node --test test_gui.cjs
-      - run: git grep -I -c '^' | awk -F ':' '{n += $NF} END { print n, "tracked text lines"; exit (n > 4621 || !n) }'
+      - run: python3 measure.py --list
+      - run: python3 test_docker_peer.py
   ios:
     runs-on: macos-latest
     timeout-minutes: 15

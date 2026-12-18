@@ -8,7 +8,6 @@ import board
 import project
 import relay
 
-
 class Mobile(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()

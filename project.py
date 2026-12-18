@@ -27,8 +27,8 @@ def choose():
         folder = filedialog.askdirectory(title="Choose an OpenCode project", mustexist=True)
         if folder:
             action = "disable" if marker(Path(folder)).exists() else "enable"
-            note = ("Enable automatic delegation and experimental MCP Apps for all servers here. Independent tasks can use additional model tokens."
-                    if action == "enable" else "Turn off automatic delegation and Velvet team cards here.")
+            note = ("Enable experimental MCP Apps for all servers here. Automatic delegation follows cards unless explicitly set. Extra model charges may apply."
+                    if action == "enable" else "Disable Velvet mobile cards here. Explicit delegation settings remain in effect.")
             if messagebox.askokcancel("Velvet Relay", f"{action.title()} Velvet in {folder}?\n{note}"):
                 result = mobile(action, folder)
                 messagebox.showinfo("Velvet Relay", result)
@@ -49,7 +49,7 @@ def mobile(action, directory=""):
         raise ValueError("Choose a project folder, outside the global configuration")
     state = marker(root)
     if action == "status":
-        return f"{root} · Velvet automatic delegation and cards " + ("enabled" if state.exists() else "disabled")
+        return f"{root} · Velvet mobile cards " + ("enabled" if state.exists() else "disabled")
     if action not in ("enable", "disable"):
         raise ValueError("Use velvet mobile choose, enable, disable or status")
     paths = [config/name for name in ("opencode.jsonc", "opencode.json")]
@@ -79,7 +79,7 @@ def mobile(action, directory=""):
                 raise ValueError("Project configuration changed during setup")
             atomic(path, after)
         atomic(state, json.dumps(info).encode())
-        return f"{root} · Velvet enabled with automatic delegation. All project MCP servers can show apps." + suffix
+        return f"{root} · Velvet cards enabled. All project MCP servers can show apps." + suffix
     if info and before is not None and path.name == info["name"] and digest(before) == info["installed"]:
         if info["backup"]:
             atomic(path, state.with_name(info["backup"]+".bak").read_bytes())
@@ -88,4 +88,4 @@ def mobile(action, directory=""):
     else:
         suffix = " Existing MCP Apps settings preserved." + suffix
     state.unlink(missing_ok=True)
-    return f"{root} · Velvet disabled." + suffix
+    return f"{root} · Velvet cards disabled." + suffix

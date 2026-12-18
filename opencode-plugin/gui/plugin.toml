@@ -1,5 +1,5 @@
 id = "velvet-team"
 name = "Velvet Team"
-version = "0.9.0"
+version = "0.10.0"
 contract = "1.15"
 description = "Follow the agents working in your current OpenCode session."

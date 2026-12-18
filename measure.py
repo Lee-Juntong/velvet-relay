@@ -1,7 +1,13 @@
-"""Count physical lines from locally available upstream Git blobs without lazy downloads."""
+"""Compare tracked runtime and build source with the pinned AutoByteus sample."""
+import argparse
+import os
 import subprocess
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+
+REVISION = "3e6de7ad84caf587fcf29b34719fb438c3a8fcc7"
+SAMPLE = (4489, 462163)
+ROOT = Path(__file__).resolve().parent
 
 
 def baseline(repo):
@@ -30,11 +36,52 @@ def baseline(repo):
     return len(found), total
 
 
+def included(name):
+    """Default new source types to included. Keep runtime templates and manifests."""
+    path = PurePosixPath(name)
+    if name in {".gitignore", "measure.py", "live_check.py", "check_parallel.py"}:
+        return False
+    if path.parts[0] in {"docs", ".github"} or set(path.parts[:-1]) & {"test", "tests", "__tests__"}:
+        return False
+    if path.parts[0] == "examples" and path.suffix == ".json":
+        return False
+    if path.name.startswith("test_") or path.stem.endswith(("_test", ".test", ".spec")):
+        return False
+    if name == "velvet.md":
+        return True
+    return path.suffix.lower() not in {
+        ".md", ".mdx", ".rst", ".txt", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".mp4", ".pdf",
+    }
+
+
+def counts(root=ROOT):
+    paths = subprocess.check_output(["git", "ls-files", "-z"], cwd=root)
+    for raw in paths.split(b"\0"):
+        if raw and included(name := os.fsdecode(raw)):
+            data = (root / name).read_bytes()
+            if b"\0" not in data:
+                yield name, len(data.splitlines())
+
+
+def main(args=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("repo", nargs="?", help="Verify the sample against a local upstream checkout")
+    parser.add_argument("--list", action="store_true", help="Print each counted file")
+    options = parser.parse_args(args)
+    if options.repo:
+        rev = subprocess.check_output(["git", "-C", options.repo, "rev-parse", "HEAD"]).decode().strip()
+        if rev != REVISION or baseline(options.repo) != SAMPLE:
+            parser.error("Upstream revision or available blobs differ from the pinned sample")
+    files, base = SAMPLE
+    rows = list(counts())
+    if options.list:
+        for name, lines in rows:
+            print(f"{lines:5}  {name}")
+    local = sum(lines for _, lines in rows)
+    print(f"{files} upstream blobs, {base} lines. Runtime and build source in {len(rows)} files "
+          f"totals {local} physical lines ({100*local/base:.3f}%). Limit {base//100}.")
+    return int(not local or local * 100 > base)
+
+
 if __name__ == "__main__":
-    files, base = baseline(sys.argv[1])
-    tracked = subprocess.check_output(["git", "ls-files"]).decode().splitlines()
-    local = sum(len(data.splitlines()) for data in (Path(p).read_bytes() for p in tracked) if b"\0" not in data)
-    if not base or not local:
-        sys.exit("Missing upstream blobs or tracked files")
-    print(f"{files} upstream blobs, {base} lines. All tracked local files {local} lines ({100*local/base:.3f}%)")
-    sys.exit(int(local * 100 > base))
+    sys.exit(main())

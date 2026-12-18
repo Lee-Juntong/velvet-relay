@@ -18,7 +18,6 @@ import relay
 import video
 import worker
 
-
 class TestRelay(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -32,6 +31,14 @@ class TestRelay(unittest.TestCase):
         task, = db.plan([dict(goal="build", team=team)])
         db.decide(task, "approve")
         return task
+
+    def test_distinct_development_findings(self):
+        task, = db.plan([dict(goal="transactions", team="development")])
+        db.decide(task, "approve")
+        for finding in ["cache", "IDs", "rollback", "rollback", "rollback", "rollback"]:
+            db.report(task, db.claim(task)["lease"], "changed", "pass")
+            result = db.report(task, db.claim(task)["lease"], finding, "revise", revise="engineer")
+        self.assertEqual(result, "paused")
 
     def test_dependencies_revision_and_recovery(self):
         first, second = db.plan([dict(goal="design"), dict(goal="publish", team="article", after=[0])])
@@ -243,7 +250,6 @@ class TestRelay(unittest.TestCase):
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=blue:s=100x80", "-frames:v", "1", str(frame)], check=True)
         video.render([frame, frame], movie, seconds=0.2)
         subprocess.run(["ffmpeg", "-xerror", "-v", "error", "-i", str(movie), "-f", "null", "-"], check=True)
-
 
 if __name__ == "__main__":
     unittest.main()

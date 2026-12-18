@@ -5,6 +5,7 @@ import re
 import subprocess
 import shutil
 import sys
+import time
 from pathlib import Path
 import urllib.request
 
@@ -91,27 +92,78 @@ def split(goal):
     return plan(json.loads(raw.removeprefix("```json").removesuffix("```").strip()))
 
 
-def evaluate(agent, cases, proposal):
-    with board() as b:
-        base = b["package"]
-        p = b["proposals"][proposal]
-        require(p["status"] == "pending" and p["version"] == b["version"], "Expected a current pending proposal")
-        candidate = merge(base, p["patch"])
-    result = dict(agent=agent, proposal=proposal, cases=[], before=0, after=0, version=p["version"])
-    require(cases, "Supply at least one evaluation")
+def validate_cases(cases):
+    require(isinstance(cases, list) and 1 <= len(cases) <= 8, "Supply 1–8 evaluation cases")
     for case in cases:
-        required = case["contains"]
-        require(isinstance(required, list) and required and all(isinstance(s,str) and s for s in required),
-                "Supply nonempty strings in contains")
+        require(isinstance(case, dict) and set(case) <= {"goal", "contains", "forbid"} and
+                isinstance(case.get("goal"), str) and case["goal"].strip() and len(case["goal"]) <= 4096,
+                "Expected a short case goal, contains and optional forbid")
+        for name in ("contains", "forbid"):
+            terms = case.get(name, [])
+            require(isinstance(terms, list) and (terms or name == "forbid") and len(terms) <= 16 and
+                    all(isinstance(s, str) and s.strip() and len(s) <= 256 for s in terms), "Invalid " + name)
+
+
+def pending(b, proposal, agent=None, cases=None):
+    p = b["proposals"].get(proposal, {})
+    require(p.get("status") == "pending" and p["version"] == b["version"], "Expected a current pending proposal")
+    if cases is not None:
+        require(agent == p.get("agent", agent) and cases == p.get("cases", cases), "Agent and cases are frozen")
+    return p
+
+
+def trials(b, agent, cases, proposal):
+    p = pending(b, proposal, agent, cases)
+    base = b["package"]
+    packages = {"before": base, "after": merge(base, p["patch"])}
+    pairs = [{name: "This is the first visit to this role. Evaluate only the requested step. "
+                "Later review, revision and delivery checks apply only on a return visit. "
+                "The verdict concerns completion of the requested step alone.\n" +
+                briefing(pkg, agent, pkg["agents"][agent], case["goal"], "") +
+              "\nThis is a self-contained simulation. Treat the supplied fixture as the entire record. Judge only the supplied evidence. Do not assume missing facts, invoke tools or change files."
+              for name, pkg in packages.items()} for case in cases]
+    return pairs, {name: pkg["agents"][agent] for name, pkg in packages.items()}
+
+
+def score(b, proposal, agent, cases, outputs, source):
+    p = pending(b, proposal, agent, cases)
+    require(isinstance(outputs, list) and len(outputs) == len(cases) > 0, "Expected one pair per case")
+    result = dict(agent=agent, proposal=proposal, cases=[], before=0, after=0, version=p["version"],
+                  source=source, at=int(time.time()))
+    for case, pair in zip(cases, outputs):
+        require(isinstance(pair, dict) and set(pair) == {"before", "after"}, "Expected before and after")
         row = dict(case=case)
-        for name, package in (("before", base), ("after", candidate)):
-            spec = package["agents"][agent]
-            output = run(spec, briefing(package, agent, spec, case["goal"], ""))
-            passed = (all(s in output for s in required) and not any(s in output for s in case.get("forbid", []))
-                      and output.splitlines()[-1].strip() not in ("BLOCK", "FAIL"))
+        for name, output in pair.items():
+            require(isinstance(output, str) and output.strip() and len(output) <= 16384, "Invalid evaluation output")
+            lines = output.strip().splitlines()
+            evidence = "\n".join(lines[:-1]) if lines[-1].strip() == "PASS" else output
+            verdict = re.match(r"(BLOCK|FAIL|REVISE)\b", lines[-1].strip(), re.I)
+            missing = [s for s in case["contains"] if s not in evidence]
+            forbidden = [s for s in case.get("forbid", []) if s in evidence]
+            passed = not (verdict or missing or forbidden)
             result[name] += int(passed)
-            row[name] = dict(text=output, passed=passed)
+            row[name] = dict(text=output, passed=passed, missing=missing, forbidden=forbidden,
+                             rejected=verdict[1].upper() if verdict else "")
         result["cases"].append(row)
-    with board() as b:
-        b["results"].append(result)
+    result["eligible"] = result["after"] == len(cases)
+    if "cases" in p:
+        p["eligible"] = result["eligible"]
+    b["results"].append(result)
     return result
+
+
+def compare(proposal: str, outputs: list):
+    """Score actual before/after text pairs against the learning proposal's original cases, in order."""
+    with board() as b:
+        p = pending(b, proposal)
+        require("cases" in p, "Expected a learning proposal")
+        return score(b, proposal, p["agent"], p["cases"], outputs, "submitted")
+
+
+def evaluate(agent, cases, proposal):
+    validate_cases(cases)
+    with board() as b:
+        pairs, specs = trials(b, agent, cases, proposal)
+    outputs = [{k: run(specs[k], text) for k, text in pair.items()} for pair in pairs]
+    with board() as b:
+        return score(b, proposal, agent, cases, outputs, "runtime")
