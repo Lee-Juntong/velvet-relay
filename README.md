@@ -2,7 +2,7 @@
 
 **Give OpenCode a team, review the plan, and see what each agent delivered.** Velvet Relay adds task tracking, human approvals and handoffs to your existing OpenCode projects, using OpenCode's built-in subagents for independent role work.
 
-[Watch the OpenCode session demo](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
+[Watch the OpenCode session demo](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay-demo.mp4) · [Operator guide](GUIDE.md) · [Developer guide and feature comparison](DEV.md) · [中文摘要](docs/CHAT_SUMMARY.md) · [Release downloads](https://github.com/Lee-Juntong/velvet-relay/releases/latest)
 
 ## Install once for every project
 
@@ -53,13 +53,25 @@ The 24-second recording shows the actual Desktop session after verification, ope
 
 **Use [OpenCode Mobile](https://opencode.ai/mobile) for remote coding sessions.** Run `opencode pair --remote` on your computer, review its network prompt and scan the one-time QR in the official app within five minutes. Your computer runs the sessions and must stay online. The [remote connection](https://opencode.ai/docs/cli/web/) exposes your OpenCode server through an encrypted tunnel. Installing Velvet never enables it.
 
-On a paired client that exposes server commands, use **`/velvet-agents`** to request a snapshot in the current conversation. It uses a model turn and may incur provider charges. The server command was verified on Desktop. The official mobile app was not tested on a physical device.
+### Choose a project once
 
-For live updates, the **Velvet phone board** groups agents by parent and refreshes every three seconds while visible. Run `velvet serve` in the same project and open its private operator link over [private HTTPS](GUIDE.md#phones-and-remote-work). New plans created through the 2.6 plugin link the board to the native parent. The Android board was tested against live sessions on an API 35 emulator.
+Run **`velvet mobile choose`** on the computer. Pick a trusted project folder, confirm, then reload OpenCode in that folder. Pick an enabled folder again to turn cards off. If Python has no Tk folder picker, use the terminal instead.
 
-In a paired session, ask OpenCode to use Velvet to complete work on the connected computer. OpenCode's permission prompts still govern file and terminal actions. Velvet records approval for the task the user explicitly asked it to perform. Plan-only requests remain pending.
+```sh
+velvet mobile enable
+opencode reload
+velvet mobile status
+```
 
-**The [optional Android APK](https://github.com/Lee-Juntong/velvet-relay/releases/latest/download/VelvetRelay.apk) is a dedicated board for teams and approvals.** You can also open the board in a phone browser. This debug APK uses a new signing key. An older debug build may require removal, which clears saved pairing data. The APK supports Android 8+ and has a **Try demo** button. For live use, open a [private HTTPS connection to the board](GUIDE.md#phones-and-remote-work) and use the Velvet operator link. OpenCode pairing codes belong in OpenCode Mobile. Never share either link.
+Use **`velvet mobile enable "path/to/project"`** to select a different folder, or **`velvet mobile disable`** in the current one. The installer leaves mobile cards off by default. Opting in lets **all MCP servers in that project** display experimental apps. Global OpenCode settings and other projects keep their existing choices. [How settings are restored](GUIDE.md#phones-and-remote-work).
+
+### Read the result in the conversation
+
+Ask **“Use Velvet to review the checkout and refund flows in parallel. Tell me what needs my decision.”** In the official Android app, scroll to the plan tool call. **Chat summary** shows task names, progress, findings and blockers. **Your agent team** follows the coordinator and native child sessions. The visible card refreshes every three seconds during work. No separate Velvet APK, recurring command or operator link is required.
+
+<img src="docs/mobile-live.png" width="320" alt="Official OpenCode Android client showing two Velvet tasks in progress"> <img src="docs/mobile-summary.png" width="320" alt="Official OpenCode Android conversation with a Chinese summary and team">
+
+The card belongs to that plan and can scroll out of view. A child finishing does not guarantee task acceptance. Tested on the official Android client in an API 35 emulator. Physical phones and official iOS remain unverified. Clients without MCP Apps still get the normal chat reply. The optional [standalone board](GUIDE.md#phones-and-remote-work) supports manual approvals and remote nodes.
 
 ## What the team does
 

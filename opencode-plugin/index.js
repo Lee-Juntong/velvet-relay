@@ -16,7 +16,7 @@ export default { id: 'velvet-team', async setup(ctx) {
   })
   await ctx.session.hook('experimental.step', ({sessionID,first,messages}) => {
     if (first && turns.has(sessionID)) messages.push({text:
-      'For Velvet work, use short natural-language task names in the user’s language. Keep task IDs and leases internal. Never turn an explicit single role into a team. For one code change per file use engineer. Ask children to use Patch and read back authorized edits. File not found is not a write denial. If a child only guessed a restriction, check the permitted edit in the parent. Respect real denials. Report each claimed step, continue ready tasks until done or blocked, and describe concrete results. Respect plan-only and stop requests.'})
+      'For Velvet work, use short natural-language task names in the user’s language. Keep task IDs and leases internal. Never turn an explicit single role into a team. For one code change per file use engineer. Ask children to use Patch and read back authorized edits. File not found is not a write denial. If a child only guessed a restriction, check the permitted edit in the parent. Respect real denials. For independent work launch native subagents in parallel. Pass the exact project path from each claim to the child. Use absolute paths for permitted files. Report each claimed step with a short summary field for humans (specific result or decision needed, no logs or secrets), continue ready tasks until done or blocked, and end the chat with a brief recap of the goal, verified outcomes and remaining decisions in the user’s language. Respect plan-only and stop requests.'})
   })
   await ctx.tool.hook('execute.before', e => {
     if (/^velvet[._]plan$/.test(e.tool) && Array.isArray(e.input?.tasks)) {

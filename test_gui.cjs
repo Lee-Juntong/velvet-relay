@@ -190,3 +190,51 @@ test('paired client snapshot excludes unrelated sessions and private identifiers
   assert.match(queued[0].text,/Check.*Active/)
   assert.doesNotMatch(queued[0].text,/Private|ses_parent/)
 })
+test('Mobile card handles delayed reads, visibility, stale responses and final results',()=>{
+  const nodes={}, listeners={}, messages=[], timers=new Map()
+  function element(){return {children:[],append(...items){this.children.push(...items)},replaceChildren(){this.children=[]}}}
+  let seq=0, observe
+  const on=(name,f)=>{listeners[name]=f}
+  const document={querySelector:key=>nodes[key]??=element(),createElement:element,createTextNode:x=>x,
+    documentElement:{classList:{toggle(){}}},addEventListener:on}
+  const parent={postMessage:m=>messages.push(m)}
+  const ctx={parent,document,addEventListener:on,setTimeout:(fn,ms)=>{timers.set(++seq,{fn,ms});return seq},
+    clearTimeout:id=>timers.delete(id),IntersectionObserver:class{observe(){} constructor(fn){observe=fn}}}
+  const fire=ms=>{
+    const [id,{fn}]=[...timers].find(([,x])=>x.ms===ms)
+    timers.delete(id)
+    fn()
+  }
+  vm.runInNewContext(fs.readFileSync('team.html','utf8').split('<script>')[1].split('</script>')[0],ctx)
+  const emit=(data,source=parent)=>listeners.message({source,data:{jsonrpc:'2.0',...data}})
+  const start=ch=>({method:'ui/notifications/tool-result',params:{_meta:{velvetTeam:'ui://velvet/team/'+ch.repeat(32)}}})
+  assert.equal(messages[0].method,'ui/initialize')
+  emit({id:1,result:{}})
+  emit(start('a'),{})
+  emit(start('z'))
+  assert.equal(timers.size,0)
+  emit(start('a'))
+  fire(0)
+  const old=messages.at(-1).id
+  fire(9000)
+  fire(3000)
+  emit({id:messages.at(-1).id,error:{}})
+  fire(10000)
+  emit(start('b'))
+  fire(0)
+  const read=messages.at(-1)
+  const data={zh:true,summary:'已完成 1/1 项',members:[],tasks:[{title:'核对金额',state:'Done',result:'金额一致'}]}
+  const answer=(id,finished)=>emit({id,result:{contents:[{text:JSON.stringify({...data,finished})}]}})
+  answer(old,true)
+  assert.equal(nodes['#summary'],undefined)
+  answer(read.id,false)
+  assert.equal(nodes['#summary'].textContent,data.summary)
+  assert.match(JSON.stringify(nodes['#members']),/金额一致/)
+  observe([{isIntersecting:false}])
+  assert.equal(timers.size,0)
+  observe([{isIntersecting:true}])
+  fire(0)
+  answer(messages.at(-1).id,true)
+  listeners.visibilitychange()
+  assert.equal(timers.size,0)
+})

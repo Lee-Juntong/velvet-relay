@@ -1,0 +1,91 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--ink:#221d31;--line:#dedbe8;--accent:#6846a1;--ok:#06764f;--bg:#f9f8fc}
+:root.dark{--ink:#f7f3ff;--line:#484055;--accent:#ceb0ff;--ok:#77dbb6;--bg:#24212e}
+*{box-sizing:border-box}body{margin:0;font:14px/1.35 system-ui;color:var(--ink)}
+main{background:var(--bg);border:1px solid var(--line);border-radius:14px;padding:14px}
+header,section{display:flex;align-items:center;justify-content:space-between;gap:9px}
+header{font-size:17px;font-weight:650}section{border-top:1px solid var(--line);padding:9px 0}
+small{color:var(--accent);font:600 11px system-ui;letter-spacing:.3px;display:block}
+b{font-weight:550;overflow-wrap:anywhere}span{font-size:12px;flex:none;color:var(--accent)}
+.ok{color:var(--ok)}#summary{margin:6px 0 9px;color:var(--accent);font-weight:600}
+p{margin:4px 0 0;font-weight:400;font-size:13px}h3{margin:8px 0;font-size:15px}#note{font-size:12px;opacity:.8}
+</style>
+<main><header><div id="title">Chat summary</div><small>VELVET</small></header>
+<div id="summary" aria-live="polite"></div><div id="members"></div><div id="note" role="status">Connecting to OpenCode…</div></main>
+<script>
+const box=document.querySelector('#members'), note=document.querySelector('#note')
+let uri, timer, seq=1, pending, visible=true, finished=false, timeout
+const send=(method,params,id)=>parent.postMessage({jsonrpc:'2.0',method,params,id},'*')
+function size(){send('ui/notifications/size-changed',{height:document.querySelector('main').offsetHeight+2})}
+function schedule(ms=3000){
+  clearTimeout(timer)
+  if(uri && !pending && !finished && visible && !document.hidden)timer=setTimeout(refresh,ms)
+}
+function refresh(){
+  pending=++seq
+  send('resources/read',{uri},pending)
+  timeout=setTimeout(()=>{pending=null;note.textContent='Update delayed · retrying';schedule()},9000)
+}
+function render(data){
+  box.replaceChildren()
+  const zh=data.zh
+  const tr=x=>zh && ({Pending:'待批准',Paused:'已暂停',Running:'执行中',Active:'执行中',Done:'已完成',
+    Succeeded:'已结束',Failed:'失败',Cancelled:'已取消',Ready:'待执行',Idle:'空闲',Coordinator:'协调者',
+    explore:'探索',general:'通用',reviewer:'评审',writer:'写作',engineer:'开发'})[x] || x
+  document.querySelector('#title').textContent=zh?'对话摘要':'Chat summary'
+  document.querySelector('#summary').textContent=data.summary
+  function add(m,task){
+    const row=document.createElement('section'), label=document.createElement('b')
+    const role=document.createElement('small'), state=document.createElement('span')
+    role.textContent=tr(m.role)
+    if(!task)label.append(role)
+    label.append(document.createTextNode(m.title))
+    if(m.result){
+      const p=document.createElement('p')
+      p.textContent=m.result
+      label.append(p)
+    }
+    state.textContent=tr(m.state)
+    if(['Active','Running','Done','Succeeded'].includes(m.state))state.className='ok'
+    row.append(label,state)
+    box.append(row)
+  }
+  data.tasks.forEach(m=>add(m,true))
+  if(data.members.length){
+    const title=document.createElement('h3')
+    title.textContent=zh?'你的智能体团队':'Your agent team'
+    box.append(title)
+    data.members.forEach(m=>add(m,false))
+  }
+  finished=data.finished
+  note.textContent=data.warning ? (zh?'暂时只能显示任务状态':data.warning) : finished ?
+    (zh?'本次流程已结束':'Workflow closed') : (zh?'每 3 秒自动刷新':'Live · refreshes every 3 seconds')
+  size()
+  schedule(data.warning ? 10000 : 3000)
+}
+addEventListener('message',e=>{
+  if(e.source!==parent || e.data?.jsonrpc!=='2.0')return
+  const {id,method,params,result}=e.data
+  if(id===1 && result){
+    document.documentElement.classList.toggle('dark',result.hostContext?.theme==='dark')
+    send('ui/notifications/initialized',{})
+  }else if(method==='ui/notifications/host-context-changed'){
+    document.documentElement.classList.toggle('dark',params?.theme==='dark')
+  }else if(method==='ui/notifications/tool-result'){
+    const next=params?._meta?.velvetTeam
+    if(!/^ui:\/\/velvet\/team\/[a-f0-9]{32}$/.test(next)){note.textContent='Team data unavailable';return}
+    if(uri!==next){clearTimeout(timeout);pending=null;finished=false}
+    uri=next
+    schedule(0)
+  }else if(pending && id===pending){
+    clearTimeout(timeout)
+    pending=null
+    try{render(JSON.parse(result.contents[0].text))}
+    catch{note.textContent='Team unavailable · retrying';schedule(10000)}
+  }
+})
+document.addEventListener('visibilitychange',()=>schedule(0))
+new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule(0)}).observe(document.querySelector('main'))
+send('ui/initialize',{protocolVersion:'2026-01-26',appInfo:{name:'velvet-team',version:'0.7.0'},appCapabilities:{}},1)
+</script>

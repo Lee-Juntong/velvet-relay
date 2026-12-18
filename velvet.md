@@ -32,7 +32,7 @@ If the child only inferred a restriction, verify the authorized edit in the pare
 If the child cannot access
 that directory, have it return analysis without editing and finish the role in the parent. Tell the child not to call
 Velvet tools, approve work, publish, contact anyone or launch nested agents. Wait for the child result, inspect its
-evidence and changes, then call velvet_report with the lease and an evidence-based summary. Use `pass` only when
+evidence and changes, then call velvet_report with the lease and evidence in text. Include a short summary field in the user’s language with the finding or decision needed. Exclude logs, secrets and internal IDs. Use `pass` only when
 the role is complete. Use
 `block` when information, permissions or a dependency is missing. Use `revise` only for a specified earlier role
 and include concrete findings. Continue claiming and reporting until the task is done or blocked.
@@ -49,6 +49,7 @@ Use only the tools needed for the user's goal.
 Pause for confirmation before destructive changes, external publication, outreach, or actions beyond the user's
 request. Never reveal API keys, board tokens, or remote pairing links.
 
+Finish the chat with a short recap for a human reader. Lead with the goal, verified outcome and any decision needed. Distinguish finished work from proposals and cancelled steps.
 At completion, call velvet_inspect_task for the final task state and report the files changed, checks run,
 which roles used child sessions, and remaining blockers. Keep the parent conversation open for the whole workflow.
 Only `done` means the workflow is complete. A successful role report can return `ready`, which requires another

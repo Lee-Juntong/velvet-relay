@@ -85,6 +85,16 @@ The renderer preserves aspect ratio, letterboxes to 720p, discards original clip
 
 ## Phones and remote work
 
+### Official OpenCode Mobile
+
+Use the [project picker](README.md#choose-a-project-once) in the exact folder where OpenCode starts Velvet. Pair with your computer through OpenCode. Keep it online. A new Velvet plan displays a read-only card in supporting clients. Use ordinary chat for approvals. The optional `/velvet-agents` snapshot uses a model turn. Reading the inline card uses no extra model call.
+
+The per-user opt-in sits under `~/.local/share/velvet-relay/projects`, indexed by the resolved project path. Enable sets `experimental.mcp_apps` in the project's `.opencode/opencode.jsonc` or existing `.opencode/opencode.json`. Keep the local file private. Disable restores the original bytes or removes the file Velvet created when the installed bytes still match. Pre-enabled settings and subsequent edits are left alone. A changed file can therefore keep MCP Apps enabled for other tools. Backups in the user directory can include secrets. Use disable before moving a project or uninstalling. Status reports Velvet's opt-in. Host policy or a cached server can still prevent cards from rendering. Reload after changes.
+
+A card includes task goals, latest report summaries and native family labels. These are visible to anyone with access to the conversation. Avoid sensitive text. A plan can have siblings from earlier turns in the same conversation. The task rows belong only to that plan. Standalone boards and OpenCode pairing use separate credentials.
+
+### Optional standalone clients
+
 * **Android**. On Windows with Android SDK platform 34 and build tools 35, run `./mobile/android/build.ps1 -Jdk "path/to/jdk"` in PowerShell. The debug APK is written to mobile/android/out. It uses a new local signing key on each build. The Android node picker opens the dashboard in a WebView and also offers a bundled offline demo. Long press a saved node to remove it.
 * **iOS**. Run `bash mobile/ios/simulator.sh` on macOS with Xcode and an iPhone simulator installed. For a signed device build, use [Relay.swift](mobile/ios/Relay.swift) as the app entry point of an iOS 17+ SwiftUI app. Pairing links live in Keychain. The native client handles node switching, submissions, reports, approvals, pauses, cancellations and follow-ups. Package review and remote dispatch are available on the web dashboard.
 * Paste the complete private HTTPS link into either app or scan the operator QR with the phone camera for browser access. Use only a trusted network and device. Open `/?demo` on the server to preview the dashboard with in-memory sample tasks.
@@ -111,7 +121,7 @@ Use `role` for one agent or `team` for a workflow. Conflicting role and team nam
 
 The phone board fetches the most recent 100 non-archived OpenCode sessions in the exact project through the local CLI. It displays only parents linked to board plans and their descendants within that window. The native `/velvet-agents` command walks the current family and sends titles, roles and states to the current model for a summary. Use the board for a model-free view. iOS uses manual Refresh. Distinct top-level conversations remain separate. Use a single parent for related tasks.
 
-The Windows desktop test used SSS GPT-6.1 Terra. Two General children incorrectly inferred a read-only workspace. A follow-up in the parent created both modules with Patch and ran Node assertions. A three-stage research task then advanced through both ready states without user intervention. Two parallel Explore children verified the negative-number and Chinese-name cases, including a retry for a mistaken path and expected string. A single writer completed one step. All six tasks reached done. The Android emulator showed the same five sessions and changing states over a loopback test link. The official mobile app and physical devices remain unverified.
+The Windows desktop test used SSS GPT-6.1 Terra. Two General children incorrectly inferred a read-only workspace. A follow-up in the parent created both modules with Patch and ran Node assertions. A three-stage research task then advanced through both ready states without user intervention. Two parallel Explore children verified the negative-number and Chinese-name cases, including a retry for a mistaken path and expected string. A single writer completed one step. All six tasks reached done. The Android emulator showed the same five sessions and changing states over a loopback test link. The separate official Android checks are recorded in [DEV.md](DEV.md). Physical devices remain unverified.
 
 `node --test test_gui.cjs` checks both panel contracts, session isolation, navigation, reminders and the mobile snapshot.
 

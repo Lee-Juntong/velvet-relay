@@ -73,6 +73,10 @@ def selection(spec, package):
 
 def plan(tasks: list):
     """Propose tasks for human approval. Use role for a single named agent (engineer for a small source edit), team for a full workflow. Use a natural-language goal. Keep IDs internal."""
+    return create_plan(tasks)
+
+
+def create_plan(tasks, view=None):
     with board() as b:
         ids = []
         require(tasks, "Empty plan")
@@ -85,6 +89,8 @@ def plan(tasks: list):
             if re.fullmatch(r"ses_[a-zA-Z0-9_-]+", spec.get("coordinator", "")):
                 t["coordinator"] = spec["coordinator"]
             ids.append(t["id"])
+        if view:
+            b.setdefault("views", {})[view] = ids
         return ids
 
 
@@ -146,6 +152,8 @@ def decide(key, action, note=""):
         if t.get("destination") and action == "approve":
             target = "outbound"
         t.pop("lease", None)
+        if action == "approve":
+            t.pop("summary", None)
         t["status"] = target
         record(t, "human", note or action, action)
         return target
@@ -198,8 +206,8 @@ def claim(task: str):
         return dict(job, lease=t["lease"])
 
 
-def report(task: str, lease: str, text: str, outcome: str, revise: str = "", target: str = ""):
-    """Report pass, block, revise or next. When ready, immediately claim the next role. Only done completes the task. Summarize by goal, never by ID."""
+def report(task: str, lease: str, text: str, outcome: str, revise: str = "", target: str = "", summary: str = ""):
+    """Report pass, block, revise or next. When ready, immediately claim the next role. Only done completes the task. Include summary, a short user-facing result or blocker in the user's language. No logs, IDs or secrets."""
     with board() as b:
         t = b["tasks"][task]
         require(t["status"] == "running" and t["lease"] == lease, "Expired lease")
@@ -223,6 +231,8 @@ def report(task: str, lease: str, text: str, outcome: str, revise: str = "", tar
             index = max(i for i in range(index) if steps[i] == revise)
         elif outcome == "pass":
             index += 1
+        require(isinstance(summary, str), "Expected a summary sentence")
+        t["summary"] = " ".join(summary.split())[:280]
         del t["lease"]
         t["index"] = index
         t["status"] = "paused" if outcome == "block" else "done" if index == len(steps) else "ready"

@@ -13,9 +13,9 @@ import sys
 import tempfile
 import zipfile
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 FILES = ("board.py bridges.py creator.py node.py packages.py relay.py teams.py worker.py "
-         "phone.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
+         "project.py phone.html team.html capture.cjs video.py examples/config.json examples/shots.json velvet.md install.py "
          "opencode-plugin/package.json opencode-plugin/index.js opencode-plugin/gui-experimental.cjs "
          "opencode-plugin/plugin.toml opencode-plugin/init.js").split()
 
@@ -51,7 +51,7 @@ def build(destination):
     atomic(Path(destination), source.encode("ascii"))
 
 
-def config_text(original, entry, owned):
+def config_text(original, entry, owned, keys=("mcp", "servers", "velvet")):
     """Splice one property while preserving user JSONC comments, commas and formatting."""
     token = re.compile(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/|.', re.S)
     masked = "".join(re.sub(r"[^\r\n]", " ", s) if s.startswith("/") else s
@@ -59,15 +59,21 @@ def config_text(original, entry, owned):
     clean = re.sub(r'"(?:\\.|[^"\\])*"|,(?=\s*[}\]])',
                    lambda m: " " if m[0] == "," else m[0], masked)
     decoder = json.JSONDecoder()
-    root = json.loads(clean)
+    def unique(pairs):
+        if len(dict(pairs)) != len(pairs):
+            raise ValueError("Duplicate configuration keys")
+        return dict(pairs)
+    root = json.loads(clean, object_pairs_hook=unique)
     start = len(clean)-len(clean.lstrip())
-    for part in ("mcp", "servers", "velvet"):
+    for i, part in enumerate(keys):
         if not isinstance(root, dict):
             raise ValueError("Expected an object in the OpenCode MCP configuration")
         if part not in root:
             if entry is None:
                 return original
-            value = {"mcp":{"servers":{"velvet":entry}}, "servers":{"velvet":entry}, "velvet":entry}[part]
+            value = entry
+            for child in reversed(keys[i+1:]):
+                value = {child: value}
             addition = json.dumps(part) + ": " + json.dumps(value) + ("," if root else "")
             return original[:start+1] + "\n  " + addition + "\n" + original[start+1:]
         pos = start+1
@@ -83,6 +89,10 @@ def config_text(original, entry, owned):
             previous = comma.end()-1
             pos = comma.end()
         root, start = current, value_start
+    if keys == ("experimental", "mcp_apps"):
+        if type(current) is not bool:
+            raise ValueError("Expected boolean experimental.mcp_apps")
+        return original if current == entry else original[:start]+json.dumps(entry)+original[end:]
     if current == entry:
         return original
     if not owned or not isinstance(current,dict) or current.get("command") != owned:
@@ -166,6 +176,7 @@ def install(data, home, remove=False):
     print(f"Installed Velvet Relay {VERSION} for all OpenCode projects.")
     print("Restart OpenCode and type /velvet followed by a goal.")
     print("OpenCode Desktop 2.6 and 2.5.1 also get a Velvet Team side panel (Ctrl+Alt+Y).")
+    print("Optional mobile cards: velvet mobile choose (or velvet mobile enable PROJECT)")
     print("Open the board from your project with", "velvet" if shutil.which("velvet") else str(launcher))
 
 
